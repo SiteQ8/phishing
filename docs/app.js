@@ -1,4 +1,4 @@
-// Enhanced Phishing Monitor Dashboard - Dual Feed System
+// Phishing Monitor Dashboard - Dual Feed System
 class EnhancedPhishingMonitor {
     constructor() {
         // Application state
@@ -1143,7 +1143,7 @@ class EnhancedPhishingMonitor {
     }
 }
 
-// Initialize the enhanced application
+// Initialize the application
 const monitor = new EnhancedPhishingMonitor();
 
 // Global functions for event handlers

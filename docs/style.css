@@ -810,7 +810,7 @@ select.form-control {
 .status-offline { background-color: var(--color-error); }
 .status-warning { background-color: var(--color-warning); }
 
-/* Enhanced Dashboard Grid */
+/* Dashboard Grid */
 .dashboard-grid {
   display: grid;
   grid-template-columns: 300px 1fr 1fr 350px;
@@ -832,7 +832,7 @@ select.form-control {
 .stats-panel { grid-area: stats; }
 .activity-log { grid-area: activity; }
 
-/* Enhanced Card Styles */
+/* Card Styles */
 .card {
   height: fit-content;
   min-height: 350px;
@@ -1100,7 +1100,7 @@ select.form-control {
   margin-top: var(--space-8);
 }
 
-/* Enhanced Statistics */
+/* Statistics */
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
