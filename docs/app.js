@@ -67,10 +67,10 @@ class PhishingMonitor {
         this.loadStoredData();
         this.setupEventListeners();
         this.setupEmailJS();
-        if (this.monitoredDomains.length) this.connectToCertstream();
-        this.startOpensquatMonitoring();
-        this.updateUI();
         this.resetDailyUsage();
+        this.updateUI();
+        this.followCertstream();
+        this.startOpensquatMonitoring();
     }
 
     loadStoredData() {
@@ -94,6 +94,9 @@ class PhishingMonitor {
             localStorage.getItem(this.storageKeys.appSettings) || 
             '{"similarityThreshold": 0.75, "autoAlerts": true, "soundAlerts": true, "certstreamFiltering": true}'
         );
+
+        this.opensquatEnabled = this.appSettings.opensquatEnabled !== false;
+        this.opensquatInterval = this.appSettings.opensquatInterval || 20;
 
         // Load opensquat usage
         this.opensquatUsage = JSON.parse(
@@ -121,6 +124,7 @@ class PhishingMonitor {
             e.preventDefault();
             this.addDomain();
         });
+        document.getElementById('domain-input').addEventListener('input', () => this.sayAtWord(''));
 
         // Settings modal
         document.getElementById('settings-btn').addEventListener('click', () => {
@@ -196,6 +200,8 @@ class PhishingMonitor {
 
         document.getElementById('opensquat-interval').addEventListener('change', (e) => {
             this.opensquatInterval = parseInt(e.target.value);
+            this.appSettings.opensquatInterval = this.opensquatInterval;
+            this.saveData(this.storageKeys.appSettings, this.appSettings);
             this.restartOpensquatMonitoring();
         });
 
@@ -213,6 +219,7 @@ class PhishingMonitor {
                     }
                 }
                 this.saveData(this.storageKeys.appSettings, this.appSettings);
+                this.followCertstream();
             });
         });
 
@@ -238,52 +245,53 @@ class PhishingMonitor {
     }
 
     setupEmailJS() {
-        if (this.emailSettings.publicKey) {
+        // the script of EmailJS comes from outside and may be blocked
+        if (this.emailSettings.publicKey && window.emailjs) {
             emailjs.init(this.emailSettings.publicKey);
-            this.updateEmailStatus(true);
         }
     }
 
-    connectToCertstream() {
-        this.logActivity('Connecting to the certificate feed', 'info');
-        
-        try {
-            this.ws = new WebSocket(this.certstreamUrl);
-            
-            this.ws.onopen = () => {
-                this.isConnected = true;
-                this.updateConnectionStatus('certstream', true);
-                this.logActivity('Reading new certificates', 'success');
-            };
-
-            this.ws.onmessage = (event) => {
-                if (!this.certstreamPaused && this.appSettings.certstreamFiltering) {
-                    this.processCertificate(JSON.parse(event.data));
-                }
-            };
-
-            this.ws.onclose = () => {
-                this.isConnected = false;
-                this.updateConnectionStatus('certstream', false);
-                this.logActivity('The certificate feed closed, trying again in 5 seconds', 'error');
-                
-                // Attempt to reconnect after 5 seconds
-                setTimeout(() => {
-                    if (!this.isConnected) {
-                        this.connectToCertstream();
-                    }
-                }, 5000);
-            };
-
-            this.ws.onerror = (error) => {
-                this.logActivity('The certificate feed did not answer', 'error');
-                console.error('WebSocket error:', error);
-            };
-
-        } catch (error) {
-            this.logActivity('The certificate feed did not answer', 'error');
-            console.error('Connection error:', error);
+    // The feed is open only while there is a word on the list and Settings allows it
+    followCertstream() {
+        const wanted = this.monitoredDomains.length > 0 && this.appSettings.certstreamFiltering;
+        clearTimeout(this.certstreamRetry);
+        if (wanted && !this.ws) this.connectToCertstream();
+        if (!wanted && this.ws) {
+            this.ws.onclose = null;
+            this.ws.close();
+            this.ws = null;
+            this.isConnected = false;
         }
+        this.updateSources();
+    }
+
+    connectToCertstream() {
+        if (!this.certstreamSilent) this.logActivity('Connecting to the certificate feed', 'info');
+        this.ws = new WebSocket(this.certstreamUrl);
+
+        this.ws.onopen = () => {
+            this.isConnected = true;
+            this.certstreamSilent = false;
+            this.updateSources();
+            this.logActivity('Reading new certificates', 'success');
+        };
+
+        this.ws.onmessage = (event) => {
+            if (!this.certstreamPaused) this.processCertificate(JSON.parse(event.data));
+        };
+
+        this.ws.onclose = () => {
+            // said once, and not again at every try
+            if (this.isConnected) this.logActivity('The certificate feed closed, trying again every 5 seconds', 'error');
+            else if (!this.certstreamSilent) this.logActivity('The certificate feed does not answer, trying again every 5 seconds', 'error');
+            this.certstreamSilent = true;
+            this.isConnected = false;
+            this.ws = null;
+            this.updateSources();
+            this.certstreamRetry = setTimeout(() => this.followCertstream(), 5000);
+        };
+
+        this.ws.onerror = (error) => console.error('WebSocket error:', error);
     }
 
     processCertificate(data) {
@@ -434,14 +442,13 @@ class PhishingMonitor {
     }
 
     startOpensquatMonitoring() {
-        if (!this.opensquatEnabled || this.monitoredDomains.length === 0) return;
-
         this.stopOpensquatMonitoring(); // Clear any existing timer
+        if (!this.opensquatEnabled || this.monitoredDomains.length === 0) return;
         
         const intervalMs = this.opensquatInterval * 60 * 1000;
         
-        // Initial check after 30 seconds
-        setTimeout(() => {
+        // The first check comes after 30 seconds
+        this.opensquatFirst = setTimeout(() => {
             this.performOpensquatCheck();
         }, 30000);
         
@@ -450,15 +457,15 @@ class PhishingMonitor {
             this.performOpensquatCheck();
         }, intervalMs);
 
-        this.updateNextCheckTime();
+        this.updateNextCheckTime(30000);
         this.logActivity(`Looking for newly registered names every ${this.opensquatInterval} minutes`, 'info');
     }
 
     stopOpensquatMonitoring() {
-        if (this.opensquatTimer) {
-            clearInterval(this.opensquatTimer);
-            this.opensquatTimer = null;
-        }
+        clearTimeout(this.opensquatFirst);
+        clearInterval(this.opensquatTimer);
+        this.opensquatTimer = null;
+        document.getElementById('next-check').textContent = this.opensquatEnabled ? 'when you add a word' : 'turned off';
     }
 
     restartOpensquatMonitoring() {
@@ -469,14 +476,14 @@ class PhishingMonitor {
     async performOpensquatCheck() {
         if (!this.opensquatEnabled || this.monitoredDomains.length === 0) return;
         
+        this.resetDailyUsage(); // the page may have been open since yesterday
         if (this.opensquatUsage.count >= 5) {
-            this.logActivity('The 5 checks of today are used, so new names wait until tomorrow', 'warning');
-            this.updateConnectionStatus('opensquat', 'warning');
+            this.logActivity('The 5 checks of today are used, so newly registered names wait until tomorrow', 'warning');
+            this.updateNextCheckTime();
             return;
         }
 
         this.logActivity('Looking for newly registered names', 'info');
-        this.updateConnectionStatus('opensquat', true);
         
         for (const domain of this.monitoredDomains) {
             if (this.opensquatUsage.count >= 5) break;
@@ -634,12 +641,12 @@ class PhishingMonitor {
         
         // Basic domain validation
         if (!/^[a-zA-Z0-9][a-zA-Z0-9-]*[a-zA-Z0-9]*$/.test(domain)) {
-            this.logActivity(`${domain} was not added: letters, digits and hyphens only, with no ending`, 'warning');
+            this.sayAtWord(domain.includes('.') ? `Not added. Write ${domain.split('.')[0] || 'the word'}, with no dot and no ending.` : 'Not added. Use English letters, digits and hyphens.');
             return;
         }
         
         if (this.monitoredDomains.includes(domain)) {
-            this.logActivity(`${domain} is already on the list`, 'warning');
+            this.sayAtWord(`${domain} is already on the list.`);
             return;
         }
 
@@ -649,13 +656,18 @@ class PhishingMonitor {
         this.updateThreatsDisplay();
         this.logActivity(`Added ${domain}`, 'success');
         input.value = '';
+        this.sayAtWord('');
 
-        if (!this.ws) this.connectToCertstream();
+        this.followCertstream();
 
         // Restart opensquat monitoring if needed
         if (this.opensquatEnabled && this.monitoredDomains.length === 1) {
             this.startOpensquatMonitoring();
         }
+    }
+
+    sayAtWord(text) {
+        document.getElementById('domain-said').textContent = text;
     }
 
     removeDomain(domain) {
@@ -664,6 +676,7 @@ class PhishingMonitor {
         this.updateDomainsDisplay();
         this.updateThreatsDisplay();
         this.logActivity(`Removed ${domain}`, 'info');
+        this.followCertstream();
 
         // Stop opensquat monitoring if no domains left
         if (this.monitoredDomains.length === 0) {
@@ -728,6 +741,7 @@ class PhishingMonitor {
             threat.status = 'dismissed';
             this.saveData(this.storageKeys.threatHistory, this.threatHistory);
             this.updateThreatsDisplay();
+            this.updateStats();
             this.logActivity(`Dismissed ${threat.domain}`, 'info');
         }
     }
@@ -757,11 +771,8 @@ class PhishingMonitor {
     }
 
     async manualOpensquatCheck() {
-        if (this.opensquatUsage.count >= 5) {
-            this.logActivity('The 5 checks of today are used', 'warning');
-            return;
-        }
-        
+        if (!this.opensquatEnabled) this.logActivity('The search for newly registered names is turned off in Settings', 'warning');
+        else if (!this.monitoredDomains.length) this.logActivity('Add a word first, so there is something to look for', 'warning');
         await this.performOpensquatCheck();
     }
 
@@ -769,6 +780,7 @@ class PhishingMonitor {
         this.certstreamPaused = !this.certstreamPaused;
         const btn = document.getElementById('pause-certstream');
         btn.textContent = this.certstreamPaused ? 'Resume' : 'Pause';
+        this.updateSources();
         this.logActivity(this.certstreamPaused ? 'Paused the certificates' : 'Reading certificates again', 'info');
     }
 
@@ -809,7 +821,6 @@ class PhishingMonitor {
         this.opensquatUsage.date = new Date().toDateString();
         this.saveData(this.storageKeys.opensquatUsage, this.opensquatUsage);
         this.updateOpensquatUI();
-        this.updateConnectionStatus('opensquat', true);
         this.logActivity('The counter of checks is back to zero', 'info');
     }
 
@@ -819,12 +830,11 @@ class PhishingMonitor {
             this.opensquatUsage.lastCheck ? 
             new Date(this.opensquatUsage.lastCheck).toLocaleTimeString('en-GB', { timeStyle: 'short' }) : 'never';
         document.getElementById('current-usage').textContent = `${this.opensquatUsage.count} of 5`;
-        document.getElementById('opensquat-found').textContent = this.stats.opensquatFound;
+        this.updateSources();
     }
 
-    updateNextCheckTime() {
-        const intervalMs = this.opensquatInterval * 60 * 1000;
-        const nextCheck = new Date(Date.now() + intervalMs);
+    updateNextCheckTime(wait = this.opensquatInterval * 60 * 1000) {
+        const nextCheck = new Date(Date.now() + wait);
         document.getElementById('next-check').textContent = nextCheck.toLocaleTimeString('en-GB', { timeStyle: 'short' });
     }
 
@@ -851,27 +861,30 @@ class PhishingMonitor {
         document.getElementById('certstream-matched').textContent = this.stats.certstreamMatched;
         document.getElementById('certstream-stats').textContent = this.stats.certstreamMatched;
         document.getElementById('opensquat-stats').textContent = this.stats.opensquatFound;
-        document.getElementById('total-threats').textContent = this.stats.totalThreats;
+        document.getElementById('opensquat-found').textContent = this.stats.opensquatFound;
+        document.getElementById('total-threats').textContent = this.threatHistory.filter(t => t.status === 'active').length;
         document.getElementById('alerts-sent').textContent = this.stats.alertsSent;
     }
 
-    updateConnectionStatus(service, status) {
-        const indicator = document.getElementById(`${service}-status`);
-        if (indicator) {
-            const words = {
-                certstream: { on: 'reading', warn: 'paused', off: 'not connected' },
-                opensquat: { on: 'watching', warn: 'used up for today', off: 'not checked yet' }
-            }[service];
-            const state = status === true ? 'on' : status === 'warning' ? 'warn' : 'off';
-            indicator.className = state;
-            indicator.textContent = words[state];
-        }
+    // What the two sources and the email alerts are doing, in the words of the page
+    sources() {
+        const words = this.monitoredDomains.length > 0, turnedOff = ['off', 'turned off'], waiting = ['off', 'waiting for a word'];
+        const { serviceId, templateId, publicKey, alertEmail } = this.emailSettings;
+        return {
+            certstream: !this.appSettings.certstreamFiltering ? turnedOff : !words ? waiting
+                : this.certstreamPaused ? ['warn', 'paused'] : this.isConnected ? ['on', 'reading'] : ['off', 'no answer yet'],
+            opensquat: !this.opensquatEnabled ? turnedOff : !words ? waiting
+                : this.opensquatUsage.count >= 5 ? ['warn', 'used up for today'] : ['on', 'watching'],
+            email: this.appSettings.autoAlerts && serviceId && templateId && publicKey && alertEmail ? ['on', 'on'] : ['off', 'off']
+        };
     }
 
-    updateEmailStatus(configured) {
-        const indicator = document.getElementById('email-status');
-        indicator.className = configured ? 'on' : 'off';
-        indicator.textContent = configured ? 'on' : 'off';
+    updateSources() {
+        for (const [name, [state, text]] of Object.entries(this.sources())) {
+            const indicator = document.getElementById(`${name}-status`);
+            indicator.className = state;
+            indicator.textContent = text;
+        }
     }
 
     logActivity(message, type = 'info') {
@@ -926,13 +939,15 @@ class PhishingMonitor {
         };
 
         this.saveData(this.storageKeys.emailSettings, this.emailSettings);
-        
-        if (this.emailSettings.publicKey) {
-            emailjs.init(this.emailSettings.publicKey);
-            this.updateEmailStatus(true);
-        }
+        this.setupEmailJS();
+        this.updateSources();
+        this.sayAtEmail('Saved the email settings', 'success');
+    }
 
-        this.logActivity('Saved the email settings', 'success');
+    // The log is behind the settings, so the answer is written under the buttons too
+    sayAtEmail(text, type) {
+        document.getElementById('email-said').textContent = `${text}.`;
+        this.logActivity(text, type);
     }
 
     loadEmailSettings() {
@@ -992,7 +1007,7 @@ class PhishingMonitor {
 
     async sendTestEmail() {
         if (!this.emailSettings.serviceId || !this.emailSettings.alertEmail) {
-            this.logActivity('Fill in the email settings first', 'error');
+            this.sayAtEmail('Fill in the email settings and save them first', 'error');
             return;
         }
 
@@ -1014,9 +1029,9 @@ class PhishingMonitor {
                 templateParams
             );
 
-            this.logActivity('The test email was sent', 'success');
+            this.sayAtEmail('The test email was sent', 'success');
         } catch (error) {
-            this.logActivity('The test email was not sent', 'error');
+            this.sayAtEmail('The test email was not sent', 'error');
             console.error('Test email error:', error);
         }
     }
@@ -1086,7 +1101,11 @@ class PhishingMonitor {
             this.certstreamData = [];
             this.opensquatData = [];
             this.stats = { certsProcessed: 0, certstreamMatched: 0, opensquatFound: 0, totalThreats: 0, alertsSent: 0 };
-            this.opensquatUsage = { count: 0, date: '', lastCheck: '' };
+            document.getElementById('email-settings-form').reset();
+            this.loadStoredData();
+            this.loadAppSettings();
+            this.stopOpensquatMonitoring();
+            this.followCertstream();
             
             this.updateUI();
             this.clearCertstreamFeed();

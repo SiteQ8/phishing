@@ -23,7 +23,7 @@ cd phishing
 python3 -m http.server 8000 --directory docs
 ```
 
-`node tests/match.test.js` asks the page's own code which names it keeps.
+`node tests/match.test.js` asks the page's own code which names it keeps and what it says about its sources.
 
 ## Use it
 

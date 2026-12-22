@@ -32,6 +32,18 @@ test('other names stay out', () => {
   assert.strictEqual(monitor(['paypal'], 0.9).isDomainMatch('paypa1.com').match, false);
 });
 
+test('each source says what it is doing', () => {
+  const m = Object.assign(monitor(['mybrand']), { appSettings: { certstreamFiltering: true, autoAlerts: true }, emailSettings: {}, opensquatUsage: { count: 0 }, opensquatEnabled: true });
+  const say = () => Object.values(m.sources()).map(([, words]) => words).join(', ');
+  assert.strictEqual(say(), 'no answer yet, watching, off');
+  Object.assign(m, { isConnected: true, opensquatUsage: { count: 5 } });
+  assert.strictEqual(say(), 'reading, used up for today, off');
+  Object.assign(m, { certstreamPaused: true, opensquatEnabled: false });
+  assert.strictEqual(say(), 'paused, turned off, off');
+  m.monitoredDomains = [];
+  assert.strictEqual(say(), 'waiting for a word, turned off, off');
+});
+
 test('the closest of several words is the one named', () => {
   assert.strictEqual(judge('contoso1.com', 'contoso', 'paypal'), 'substring contoso 90');
   assert.strictEqual(judge('cont0so.com', 'paypal', 'contoso'), 'similar contoso 86');
