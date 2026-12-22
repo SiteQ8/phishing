@@ -1,315 +1,232 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Enhanced Phishing Monitor - Dual Feed Detection</title>
-    <link rel="stylesheet" href="style.css">
-    <script src="https://cdn.emailjs.com/dist/email.min.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phishing Monitor: names that carry your brand</title>
+<meta name="description" content="Watches new certificates and newly registered names in your browser, and shows the ones that carry a word you choose.">
+<meta name="author" content="Ali AlEnezi">
+<link rel="canonical" href="https://siteq8.github.io/phishing/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Phishing Monitor">
+<meta property="og:description" content="Watches new certificates and newly registered names in your browser, and shows the ones that carry a word you choose.">
+<meta property="og:url" content="https://siteq8.github.io/phishing/">
+<link rel="icon" type="image/svg+xml" href="about/mark.svg">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.emailjs.com/dist/email.min.js"></script>
+<meta property="og:image" content="https://siteq8.github.io/phishing/about/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="about/guide.css">
 </head>
 <body>
-    <div class="dashboard-container">
-        <!-- Header -->
-        <header class="dashboard-header">
-            <div class="header-content">
-                <div class="header-left">
-                    <h1>🛡️ Enhanced Phishing Monitor</h1>
-                    <span class="header-subtitle">Dual-Source Domain Threat Detection</span>
-                </div>
-                <div class="header-right">
-                    <div class="status-indicators">
-                        <div class="status-item">
-                            <span class="status-label">Certstream</span>
-                            <div id="certstream-status" class="status-dot status-offline"></div>
-                        </div>
-                        <div class="status-item">
-                            <span class="status-label">Opensquat</span>
-                            <div id="opensquat-status" class="status-dot status-offline"></div>
-                        </div>
-                        <div class="status-item">
-                            <span class="status-label">Email</span>
-                            <div id="email-status" class="status-dot status-offline"></div>
-                        </div>
-                    </div>
-                    <button id="settings-btn" class="btn btn--secondary">⚙️ Settings</button>
-                </div>
-            </div>
-        </header>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <img src="about/mark.svg" width="44" height="44" alt="">
+      <h1>Phishing Monitor</h1>
+    </div>
+    <nav class="links" aria-label="Main">
+      <a class="sq-l" href="about/"><span data-l="ar" lang="ar">عن الأداة</span><span data-l="en" lang="en">About</span></a>
+      <a href="https://github.com/SiteQ8/phishing">GitHub</a>
+      <button type="button" class="sq-l" data-tour><span data-l="ar" lang="ar">جولة</span><span data-l="en" lang="en">Tour</span></button>
+      <button type="button" id="settings-btn">Settings</button>
+    </nav>
+  </div>
+</header>
 
-        <!-- Main Dashboard Grid -->
-        <main class="dashboard-grid">
-            <!-- Control Panel -->
-            <section class="card control-panel">
-                <div class="card-header">
-                    <h3>Domain Monitoring</h3>
-                </div>
-                <div class="card-body">
-                    <form id="domain-form" class="domain-form">
-                        <div class="form-group">
-                            <label for="domain-input">Add Domain to Monitor:</label>
-                            <div class="input-group">
-                                <input type="text" id="domain-input" class="form-control" 
-                                       placeholder="e.g., paypal, amazon, google" required>
-                                <button type="submit" class="btn btn--primary">Add Domain</button>
-                            </div>
-                        </div>
-                    </form>
-                    
-                    <div class="monitored-domains">
-                        <h4>Monitored Domains (<span id="domains-count">0</span>)</h4>
-                        <div id="domains-list" class="domains-list"></div>
-                    </div>
+<main class="wrap">
+  <section class="intro">
+    <p class="lead">Choose the words that belong to you, such as the name of your company. The page reads new certificates and newly registered names, and shows the ones that carry a word from your list.</p>
+    <dl class="state" id="state">
+      <div><dt>Certificates</dt><dd id="certstream-status">not connected</dd></div>
+      <div><dt>New names</dt><dd id="opensquat-status">not checked yet</dd></div>
+      <div><dt>Email alerts</dt><dd id="email-status">off</dd></div>
+    </dl>
+  </section>
 
-                    <div class="api-status">
-                        <h4>API Usage</h4>
-                        <div class="usage-item">
-                            <span>Opensquat queries today:</span>
-                            <span id="opensquat-usage" class="usage-count">0/5</span>
-                        </div>
-                        <div class="usage-item">
-                            <span>Next check:</span>
-                            <span id="next-check" class="usage-time">--:--</span>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Certstream Feed Panel -->
-            <section class="card certstream-feed">
-                <div class="card-header">
-                    <h3>🔴 Live Certstream Feed</h3>
-                    <div class="feed-controls">
-                        <button id="pause-certstream" class="btn btn--sm btn--secondary">⏸️ Pause</button>
-                        <button id="clear-certstream" class="btn btn--sm btn--outline">Clear</button>
-                    </div>
-                </div>
-                <div class="card-body">
-                    <div class="feed-stats">
-                        <span>Processed: <strong id="certstream-processed">0</strong></span>
-                        <span>Matched: <strong id="certstream-matched">0</strong></span>
-                    </div>
-                    <div id="certstream-feed" class="threat-feed">
-                        <div class="empty-state">
-                            <p>Waiting for matching certificates...</p>
-                            <p class="feed-note">Only certificates matching your monitored domains will appear here.</p>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Opensquat Feed Panel -->
-            <section class="card opensquat-feed">
-                <div class="card-header">
-                    <h3>📊 Opensquat Feed</h3>
-                    <div class="feed-controls">
-                        <button id="refresh-opensquat" class="btn btn--sm btn--secondary">🔄 Refresh</button>
-                        <button id="clear-opensquat" class="btn btn--sm btn--outline">Clear</button>
-                    </div>
-                </div>
-                <div class="card-body">
-                    <div class="feed-stats">
-                        <span>Last check: <strong id="opensquat-last-check">Never</strong></span>
-                        <span>Found: <strong id="opensquat-found">0</strong></span>
-                    </div>
-                    <div id="opensquat-feed" class="threat-feed">
-                        <div class="empty-state">
-                            <p>No Opensquat data yet...</p>
-                            <p class="feed-note">Newly registered suspicious domains will appear here.</p>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Unified Threats Panel -->
-            <section class="card threats-panel">
-                <div class="card-header">
-                    <h3>⚠️ All Detected Threats</h3>
-                    <div class="threat-count">
-                        <span class="status status--error" id="threat-count">0 Threats</span>
-                    </div>
-                </div>
-                <div class="card-body">
-                    <div class="threat-filters">
-                        <button class="filter-btn active" data-filter="all">All</button>
-                        <button class="filter-btn" data-filter="certstream">Certstream</button>
-                        <button class="filter-btn" data-filter="opensquat">Opensquat</button>
-                        <button class="filter-btn" data-filter="high">High Risk</button>
-                    </div>
-                    <div id="threats-list" class="threats-list">
-                        <div class="empty-state">
-                            <p>No threats detected yet. Monitoring will begin once you add domains to watch.</p>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Statistics Panel -->
-            <section class="card stats-panel">
-                <div class="card-header">
-                    <h3>📈 Statistics</h3>
-                </div>
-                <div class="card-body">
-                    <div class="stats-grid">
-                        <div class="stat-item stat-certstream">
-                            <div class="stat-number" id="certstream-stats">0</div>
-                            <div class="stat-label">Certstream Matches</div>
-                        </div>
-                        <div class="stat-item stat-opensquat">
-                            <div class="stat-number" id="opensquat-stats">0</div>
-                            <div class="stat-label">Opensquat Findings</div>
-                        </div>
-                        <div class="stat-item stat-threats">
-                            <div class="stat-number" id="total-threats">0</div>
-                            <div class="stat-label">Total Threats</div>
-                        </div>
-                        <div class="stat-item stat-alerts">
-                            <div class="stat-number" id="alerts-sent">0</div>
-                            <div class="stat-label">Alerts Sent</div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Recent Activity Log -->
-            <section class="card activity-log">
-                <div class="card-header">
-                    <h3>📋 Recent Activity</h3>
-                    <button id="export-data" class="btn btn--sm btn--outline">📤 Export</button>
-                </div>
-                <div class="card-body">
-                    <div id="activity-feed" class="activity-feed"></div>
-                </div>
-            </section>
-        </main>
-
-        <!-- Settings Modal -->
-        <div id="settings-modal" class="modal hidden">
-            <div class="modal-backdrop"></div>
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h3>Settings</h3>
-                    <button id="close-settings" class="btn btn--outline">✕</button>
-                </div>
-                <div class="modal-body">
-                    <div class="settings-tabs">
-                        <button class="tab-btn active" data-tab="email">Email Alerts</button>
-                        <button class="tab-btn" data-tab="monitoring">Monitoring</button>
-                        <button class="tab-btn" data-tab="opensquat">Opensquat</button>
-                        <button class="tab-btn" data-tab="export">Export Data</button>
-                    </div>
-
-                    <!-- Email Settings Tab -->
-                    <div id="email-tab" class="tab-content active">
-                        <form id="email-settings-form">
-                            <div class="form-group">
-                                <label for="emailjs-service">EmailJS Service ID:</label>
-                                <input type="text" id="emailjs-service" class="form-control" 
-                                       placeholder="your_service_id">
-                            </div>
-                            <div class="form-group">
-                                <label for="emailjs-template">EmailJS Template ID:</label>
-                                <input type="text" id="emailjs-template" class="form-control" 
-                                       placeholder="your_template_id">
-                            </div>
-                            <div class="form-group">
-                                <label for="emailjs-key">EmailJS Public Key:</label>
-                                <input type="text" id="emailjs-key" class="form-control" 
-                                       placeholder="your_public_key">
-                            </div>
-                            <div class="form-group">
-                                <label for="alert-email">Alert Email Address:</label>
-                                <input type="email" id="alert-email" class="form-control" 
-                                       placeholder="your@email.com">
-                            </div>
-                            <div class="form-actions">
-                                <button type="submit" class="btn btn--primary">Save Email Settings</button>
-                                <button type="button" id="test-email" class="btn btn--secondary">Send Test Email</button>
-                            </div>
-                        </form>
-                    </div>
-
-                    <!-- Monitoring Settings Tab -->
-                    <div id="monitoring-tab" class="tab-content">
-                        <div class="form-group">
-                            <label for="similarity-threshold">Domain Similarity Threshold:</label>
-                            <input type="range" id="similarity-threshold" min="0.6" max="1" step="0.05" value="0.75" class="form-control">
-                            <span id="threshold-value">75%</span>
-                        </div>
-                        <div class="form-group">
-                            <label>
-                                <input type="checkbox" id="auto-alerts" checked> 
-                                Enable Automatic Email Alerts
-                            </label>
-                        </div>
-                        <div class="form-group">
-                            <label>
-                                <input type="checkbox" id="sound-alerts" checked> 
-                                Enable Sound Notifications
-                            </label>
-                        </div>
-                        <div class="form-group">
-                            <label>
-                                <input type="checkbox" id="certstream-filtering" checked> 
-                                Enable Certstream Domain Filtering
-                            </label>
-                        </div>
-                    </div>
-
-                    <!-- Opensquat Settings Tab -->
-                    <div id="opensquat-tab" class="tab-content">
-                        <div class="form-group">
-                            <label for="opensquat-interval">Check Interval (minutes):</label>
-                            <select id="opensquat-interval" class="form-control">
-                                <option value="20">20 minutes</option>
-                                <option value="30">30 minutes</option>
-                                <option value="60">1 hour</option>
-                                <option value="120">2 hours</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label>
-                                <input type="checkbox" id="opensquat-enabled" checked> 
-                                Enable Opensquat Monitoring
-                            </label>
-                        </div>
-                        <div class="usage-info">
-                            <h4>API Usage Limits</h4>
-                            <p>Free tier: 5 queries per day</p>
-                            <p>Current usage: <span id="current-usage">0/5</span></p>
-                            <button id="reset-usage" class="btn btn--sm btn--outline">Reset Usage Counter</button>
-                        </div>
-                    </div>
-
-                    <!-- Export Data Tab -->
-                    <div id="export-tab" class="tab-content">
-                        <div class="export-options">
-                            <button id="export-threats" class="btn btn--outline">Export All Threats (JSON)</button>
-                            <button id="export-certstream" class="btn btn--outline">Export Certstream Data</button>
-                            <button id="export-opensquat" class="btn btn--outline">Export Opensquat Data</button>
-                            <button id="export-domains" class="btn btn--outline">Export Monitored Domains</button>
-                            <button id="export-logs" class="btn btn--outline">Export Activity Logs</button>
-                            <button id="clear-all-data" class="btn btn--outline btn--danger">Clear All Data</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
+  <div class="desk">
+    <section class="watch" id="watch" aria-labelledby="watch-h">
+      <h2 id="watch-h">Your words</h2>
+      <form id="domain-form">
+        <label for="domain-input">Letters, digits and hyphens, with no ending</label>
+        <div class="join">
+          <input type="text" id="domain-input" placeholder="mybrand" autocapitalize="none" autocomplete="off" spellcheck="false" required>
+          <button type="submit" class="btn">Add</button>
         </div>
+      </form>
+      <p class="count"><span id="domains-count">0</span> on the list</p>
+      <ul id="domains-list"></ul>
+      <dl class="usage">
+        <div><dt>Name checks today</dt><dd id="opensquat-usage">0 of 5</dd></div>
+        <div><dt>Next check</dt><dd id="next-check">when you add a word</dd></div>
+      </dl>
+    </section>
 
-        <!-- Threat Detail Modal -->
-        <div id="threat-detail-modal" class="modal hidden">
-            <div class="modal-backdrop"></div>
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h3>Threat Details</h3>
-                    <button id="close-threat-detail" class="btn btn--outline">✕</button>
-                </div>
-                <div class="modal-body">
-                    <div id="threat-detail-content"></div>
-                </div>
-            </div>
-        </div>
+    <section class="found" id="found" aria-labelledby="found-h">
+      <div class="head">
+        <h2 id="found-h">Names found</h2>
+        <p id="threat-count">0</p>
+        <button type="button" class="btn plain" id="export-data">Export</button>
+      </div>
+      <div class="filters" role="group" aria-label="Show">
+        <button type="button" class="filter-btn active" data-filter="all">All</button>
+        <button type="button" class="filter-btn" data-filter="high">High risk</button>
+        <button type="button" class="filter-btn" data-filter="certstream">From certificates</button>
+        <button type="button" class="filter-btn" data-filter="opensquat">Newly registered</button>
+      </div>
+      <div id="threats-list" class="list"></div>
+    </section>
+  </div>
+
+  <dl class="figures" id="figures">
+    <div><dt>Certificates read</dt><dd id="certstream-processed">0</dd></div>
+    <div><dt>Found in certificates</dt><dd id="certstream-stats">0</dd></div>
+    <div><dt>Found among new names</dt><dd id="opensquat-stats">0</dd></div>
+    <div><dt>Kept in the list</dt><dd id="total-threats">0</dd></div>
+    <div><dt>Emails sent</dt><dd id="alerts-sent">0</dd></div>
+  </dl>
+
+  <div class="feeds" id="feeds">
+    <section aria-labelledby="cert-h">
+      <div class="head">
+        <h2 id="cert-h">Certificates</h2>
+        <button type="button" class="btn plain" id="pause-certstream">Pause</button>
+        <button type="button" class="btn plain" id="clear-certstream">Clear</button>
+      </div>
+      <p class="sub"><span id="certstream-matched">0</span> matches since you opened the page</p>
+      <div id="certstream-feed" class="list"><p class="empty">Certificates that carry one of your words appear here as they are issued.</p></div>
+    </section>
+
+    <section aria-labelledby="squat-h">
+      <div class="head">
+        <h2 id="squat-h">Newly registered</h2>
+        <button type="button" class="btn plain" id="refresh-opensquat">Check now</button>
+        <button type="button" class="btn plain" id="clear-opensquat">Clear</button>
+      </div>
+      <p class="sub"><span id="opensquat-found">0</span> found, last check <span id="opensquat-last-check">never</span></p>
+      <div id="opensquat-feed" class="list"><p class="empty">Names registered in the last days that resemble your words appear here.</p></div>
+    </section>
+
+    <section aria-labelledby="log-h">
+      <div class="head"><h2 id="log-h">What happened</h2></div>
+      <div id="activity-feed" class="list log"></div>
+    </section>
+  </div>
+</main>
+
+<footer class="wrap foot">
+  <p>Phishing Monitor is by Ali AlEnezi, under the MIT licence. Your words and results are kept in this browser. Only the words leave it, to look for newly registered names.</p>
+</footer>
+
+<div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="set-h">
+  <div class="modal-backdrop"></div>
+  <div class="modal-content">
+    <div class="head">
+      <h2 id="set-h">Settings</h2>
+      <button type="button" class="btn plain" id="close-settings">Close</button>
+    </div>
+    <div class="filters">
+      <button type="button" class="tab-btn active" data-tab="monitoring">Monitoring</button>
+      <button type="button" class="tab-btn" data-tab="opensquat">New names</button>
+      <button type="button" class="tab-btn" data-tab="email">Email</button>
+      <button type="button" class="tab-btn" data-tab="export">Data</button>
     </div>
 
-    <script src="app.js"></script>
+    <div id="monitoring-tab" class="tab-content active">
+      <label class="field" for="similarity-threshold"><span>How alike a name must be: <b id="threshold-value">75%</b></span>
+        <input type="range" id="similarity-threshold" min="0.6" max="1" step="0.05" value="0.75">
+      </label>
+      <label class="check"><input type="checkbox" id="certstream-filtering" checked> Read the certificate feed</label>
+      <label class="check"><input type="checkbox" id="auto-alerts" checked> Send an email for each name found</label>
+      <label class="check"><input type="checkbox" id="sound-alerts" checked> Play a sound</label>
+    </div>
+
+    <div id="opensquat-tab" class="tab-content">
+      <label class="check"><input type="checkbox" id="opensquat-enabled" checked> Look for newly registered names</label>
+      <label class="field" for="opensquat-interval">Look every
+        <select id="opensquat-interval">
+          <option value="20">20 minutes</option>
+          <option value="30">30 minutes</option>
+          <option value="60">hour</option>
+          <option value="120">2 hours</option>
+        </select>
+      </label>
+      <p class="sub">Your words are sent to the free service at api.domainsec.io, which answers 5 questions a day. Used today: <span id="current-usage">0 of 5</span>.</p>
+      <button type="button" class="btn plain" id="reset-usage">Set the counter to zero</button>
+    </div>
+
+    <div id="email-tab" class="tab-content">
+      <form id="email-settings-form">
+        <p class="sub">Alerts go through your own EmailJS account.</p>
+        <label class="field" for="emailjs-service">Service ID <input type="text" id="emailjs-service" autocomplete="off"></label>
+        <label class="field" for="emailjs-template">Template ID <input type="text" id="emailjs-template" autocomplete="off"></label>
+        <label class="field" for="emailjs-key">Public key <input type="text" id="emailjs-key" autocomplete="off"></label>
+        <label class="field" for="alert-email">Send to <input type="email" id="alert-email" placeholder="you@company.example"></label>
+        <div class="row">
+          <button type="submit" class="btn">Save</button>
+          <button type="button" class="btn plain" id="test-email">Send a test</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="export-tab" class="tab-content">
+      <p class="sub">Each file is JSON.</p>
+      <div class="row">
+        <button type="button" class="btn plain" id="export-threats">Names found</button>
+        <button type="button" class="btn plain" id="export-certstream">Certificates</button>
+        <button type="button" class="btn plain" id="export-opensquat">Newly registered</button>
+        <button type="button" class="btn plain" id="export-domains">Your words</button>
+        <button type="button" class="btn plain" id="export-logs">What happened</button>
+      </div>
+      <button type="button" class="btn plain danger" id="clear-all-data">Delete everything kept in this browser</button>
+    </div>
+  </div>
+</div>
+
+<div id="threat-detail-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="det-h">
+  <div class="modal-backdrop"></div>
+  <div class="modal-content">
+    <div class="head">
+      <h2 id="det-h">Details</h2>
+      <button type="button" class="btn plain" id="close-threat-detail">Close</button>
+    </div>
+    <div id="threat-detail-content"></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<!-- guide -->
+<dialog class="sq sq-notice" id="sq-notice" aria-labelledby="sq-nh" aria-describedby="sq-np">
+  <div class="sq-in">
+    <img src="about/mark.svg" width="52" height="52" alt="">
+    <h2 id="sq-nh"><span data-l="ar" lang="ar" dir="rtl">تنويه</span><span data-l="en" lang="en" dir="ltr">Disclaimer</span></h2>
+    <p id="sq-np"><span data-l="ar" lang="ar" dir="rtl">هذه الصفحة عمل مستقل لعلي العنزي، وترسل الكلمات التي تضيفها إلى خدمة api.domainsec.io لتبحث عن الأسماء الجديدة، والاسم الذي يظهر فيها يستحق النظر ولا يثبت وحده أن صاحبه محتال.</span><span data-l="en" lang="en" dir="ltr">Phishing Monitor is independent work by Ali AlEnezi. The words you add are sent to api.domainsec.io, which looks for new names. A name shown here deserves a look, but it does not prove that its owner is a fraudster.</span></p>
+    <div class="sq-go">
+      <button type="button" class="sq-btn" data-enter autofocus><span data-l="ar" lang="ar" dir="rtl">ابدأ الاستخدام</span><span data-l="en" lang="en" dir="ltr">Continue</span></button>
+      <button type="button" class="sq-text" data-tour><span data-l="ar" lang="ar" dir="rtl">جولة في الأداة</span><span data-l="en" lang="en" dir="ltr">Take the tour</span></button>
+      <button type="button" class="sq-text" data-sq-lang><span data-l="ar" lang="ar" dir="rtl">English</span><span data-l="en" lang="en" dir="ltr">العربية</span></button>
+    </div>
+  </div>
+</dialog>
+<dialog class="sq sq-tour" id="sq-tour" aria-label="جولة في الأداة | A tour of the tool">
+  <div class="sq-ring" aria-hidden="true"></div>
+  <div class="sq-card">
+    <p class="sq-n"></p>
+    <div aria-live="polite">
+      <div class="sq-step" data-at="#state" hidden><h2><span data-l="ar" lang="ar" dir="rtl">ما يعمل الآن</span><span data-l="en" lang="en" dir="ltr">What is running</span></h2><p><span data-l="ar" lang="ar" dir="rtl">حالة المصدرين وحالة التنبيه بالبريد، ومن الإعدادات في أعلى الصفحة تشغل كلا منها أو توقفه.</span><span data-l="en" lang="en" dir="ltr">The two sources and the email alerts. Settings, at the top of the page, turns each one on or off.</span></p></div>
+      <div class="sq-step" data-at="#watch" hidden><h2><span data-l="ar" lang="ar" dir="rtl">كلماتك</span><span data-l="en" lang="en" dir="ltr">Your words</span></h2><p><span data-l="ar" lang="ar" dir="rtl">أضف اسم شركتك أو منتجك بالحروف الإنجليزية، فتبدأ الصفحة بالبحث فورا.</span><span data-l="en" lang="en" dir="ltr">Add the name of your company or product, and the page starts to look at once.</span></p></div>
+      <div class="sq-step" data-at="#found" hidden><h2><span data-l="ar" lang="ar" dir="rtl">الأسماء التي وجدت</span><span data-l="en" lang="en" dir="ltr">Names found</span></h2><p><span data-l="ar" lang="ar" dir="rtl">اختر اسما لترى تفاصيل شهادته، وأخف ما تأكدت من سلامته.</span><span data-l="en" lang="en" dir="ltr">Choose a name to see its certificate, and dismiss the ones you have checked.</span></p></div>
+      <div class="sq-step" data-at="#figures" hidden><h2><span data-l="ar" lang="ar" dir="rtl">الأرقام</span><span data-l="en" lang="en" dir="ltr">The figures</span></h2><p><span data-l="ar" lang="ar" dir="rtl">كم شهادة قرئت منذ أن فتحت الصفحة وكم اسما بقي في القائمة.</span><span data-l="en" lang="en" dir="ltr">How many certificates were read since you opened the page and how many names stayed on the list.</span></p></div>
+      <div class="sq-step" data-at="#feeds" hidden><h2><span data-l="ar" lang="ar" dir="rtl">المصدران وسجل ما جرى</span><span data-l="en" lang="en" dir="ltr">The two sources and the log</span></h2><p><span data-l="ar" lang="ar" dir="rtl">ما وصل من كل مصدر على حدة، ثم سجل بما فعلته الصفحة ومتى.</span><span data-l="en" lang="en" dir="ltr">What came from each source by itself, then a log of what the page did and when.</span></p></div>
+    </div>
+    <div class="sq-go">
+      <button type="button" class="sq-btn" data-next><span class="more"><span data-l="ar" lang="ar" dir="rtl">التالي</span><span data-l="en" lang="en" dir="ltr">Next</span></span><span class="last"><span data-l="ar" lang="ar" dir="rtl">إنهاء</span><span data-l="en" lang="en" dir="ltr">Done</span></span></button>
+      <button type="button" class="sq-text" data-back><span data-l="ar" lang="ar" dir="rtl">السابق</span><span data-l="en" lang="en" dir="ltr">Back</span></button>
+      <button type="button" class="sq-text" data-end><span data-l="ar" lang="ar" dir="rtl">إنهاء الجولة</span><span data-l="en" lang="en" dir="ltr">End the tour</span></button>
+    </div>
+  </div>
+</dialog>
+<script src="about/guide.js" data-key="phishing-notice" defer></script>
+<!-- /guide -->
 </body>
 </html>

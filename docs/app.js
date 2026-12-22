@@ -1,11 +1,26 @@
-// Phishing Monitor Dashboard - Dual Feed System
-class EnhancedPhishingMonitor {
+// Phishing Monitor: reads two feeds and keeps the names that carry a watched word
+
+// names and issuers come from strangers, so nothing from a feed reaches the page unescaped
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LEVEL = { high: 'High', medium: 'Medium', low: 'Low' };
+const SOURCE = { certstream: 'a certificate', opensquat: 'the newly registered names' };
+const HOW = { exact: 'Is the same as', substring: 'Contains', similar: 'Is close to', opensquat: 'Is close to' };
+const EXAMPLE = `
+    <div class="example">
+        <div class="threat-item threat-high">
+            <div class="threat-domain">mybrand-login-verify.example</div>
+            <div class="threat-details">Contains mybrand, from a certificate</div>
+            <div class="level">High</div>
+        </div>
+    </div>
+    <p class="empty">This is an example of a result. Add a word of yours to start.</p>`;
+
+class PhishingMonitor {
     constructor() {
         // Application state
         this.ws = null;
         this.isConnected = false;
         this.isPaused = false;
-        this.startTime = Date.now();
         
         // Feed-specific state
         this.certstreamPaused = false;
@@ -52,9 +67,8 @@ class EnhancedPhishingMonitor {
         this.loadStoredData();
         this.setupEventListeners();
         this.setupEmailJS();
-        this.connectToCertstream();
+        if (this.monitoredDomains.length) this.connectToCertstream();
         this.startOpensquatMonitoring();
-        this.startUptimeCounter();
         this.updateUI();
         this.resetDailyUsage();
     }
@@ -188,7 +202,7 @@ class EnhancedPhishingMonitor {
         // Checkbox settings
         ['auto-alerts', 'sound-alerts', 'certstream-filtering', 'opensquat-enabled'].forEach(id => {
             document.getElementById(id).addEventListener('change', (e) => {
-                const setting = id.replace('-', '').replace('-', '');
+                const setting = id.replace(/-(\w)/g, (_, c) => c.toUpperCase());
                 this.appSettings[setting] = e.target.checked;
                 if (id === 'opensquat-enabled') {
                     this.opensquatEnabled = e.target.checked;
@@ -231,7 +245,7 @@ class EnhancedPhishingMonitor {
     }
 
     connectToCertstream() {
-        this.logActivity('Connecting to Certstream...', 'info');
+        this.logActivity('Connecting to the certificate feed', 'info');
         
         try {
             this.ws = new WebSocket(this.certstreamUrl);
@@ -239,7 +253,7 @@ class EnhancedPhishingMonitor {
             this.ws.onopen = () => {
                 this.isConnected = true;
                 this.updateConnectionStatus('certstream', true);
-                this.logActivity('Connected to Certstream', 'success');
+                this.logActivity('Reading new certificates', 'success');
             };
 
             this.ws.onmessage = (event) => {
@@ -251,7 +265,7 @@ class EnhancedPhishingMonitor {
             this.ws.onclose = () => {
                 this.isConnected = false;
                 this.updateConnectionStatus('certstream', false);
-                this.logActivity('Disconnected from Certstream', 'error');
+                this.logActivity('The certificate feed closed, trying again in 5 seconds', 'error');
                 
                 // Attempt to reconnect after 5 seconds
                 setTimeout(() => {
@@ -262,12 +276,12 @@ class EnhancedPhishingMonitor {
             };
 
             this.ws.onerror = (error) => {
-                this.logActivity('Certstream connection error', 'error');
+                this.logActivity('The certificate feed did not answer', 'error');
                 console.error('WebSocket error:', error);
             };
 
         } catch (error) {
-            this.logActivity('Failed to connect to Certstream', 'error');
+            this.logActivity('The certificate feed did not answer', 'error');
             console.error('Connection error:', error);
         }
     }
@@ -359,21 +373,13 @@ class EnhancedPhishingMonitor {
         const threatLevel = this.calculateThreatLevel(matchResult.score);
         entry.className = `threat-item threat-${threatLevel} new-item`;
         
-        const now = new Date().toLocaleTimeString();
+        const now = new Date().toLocaleTimeString('en-GB', { timeStyle: 'short' });
         const issuer = cert.leaf_cert.issuer ? cert.leaf_cert.issuer.CN || 'Unknown' : 'Unknown';
         
         entry.innerHTML = `
-            <div class="threat-source source-certstream">Certstream</div>
-            <div class="threat-domain">${domain}</div>
-            <div class="threat-details">
-                Match: ${matchResult.keyword} (${matchResult.type}, ${Math.round(matchResult.score * 100)}%)<br>
-                Issuer: ${issuer}<br>
-                Detected: ${now}
-            </div>
-            <div class="threat-meta">
-                <span class="threat-similarity">${Math.round(matchResult.score * 100)}% similar</span>
-                <span>${now}</span>
-            </div>
+            <div class="threat-domain">${esc(domain)}</div>
+            <div class="threat-details">${HOW[matchResult.type]} ${esc(matchResult.keyword)}, issued by ${esc(issuer)}, ${now}</div>
+            <div class="level">${LEVEL[threatLevel]}</div>
         `;
 
         entry.addEventListener('click', () => {
@@ -387,7 +393,7 @@ class EnhancedPhishingMonitor {
         });
 
         // Remove empty state if present
-        const emptyState = feed.querySelector('.empty-state');
+        const emptyState = feed.querySelector('.empty');
         if (emptyState) {
             emptyState.remove();
         }
@@ -434,7 +440,7 @@ class EnhancedPhishingMonitor {
         }, intervalMs);
 
         this.updateNextCheckTime();
-        this.logActivity(`Opensquat monitoring started (${this.opensquatInterval}min intervals)`, 'info');
+        this.logActivity(`Looking for newly registered names every ${this.opensquatInterval} minutes`, 'info');
     }
 
     stopOpensquatMonitoring() {
@@ -453,12 +459,12 @@ class EnhancedPhishingMonitor {
         if (!this.opensquatEnabled || this.monitoredDomains.length === 0) return;
         
         if (this.opensquatUsage.count >= 5) {
-            this.logActivity('Opensquat daily limit reached (5/5)', 'warning');
+            this.logActivity('The 5 checks of today are used, so new names wait until tomorrow', 'warning');
             this.updateConnectionStatus('opensquat', 'warning');
             return;
         }
 
-        this.logActivity('Running Opensquat check...', 'info');
+        this.logActivity('Looking for newly registered names', 'info');
         this.updateConnectionStatus('opensquat', true);
         
         for (const domain of this.monitoredDomains) {
@@ -471,14 +477,14 @@ class EnhancedPhishingMonitor {
                     this.processOpensquatResults(data, domain);
                     this.incrementOpensquatUsage();
                 } else {
-                    this.logActivity(`Opensquat API error for ${domain}: ${response.status}`, 'error');
+                    this.logActivity(`No answer for ${domain}, error ${response.status}`, 'error');
                 }
                 
                 // Add delay between requests to be respectful
                 await new Promise(resolve => setTimeout(resolve, 1000));
                 
             } catch (error) {
-                this.logActivity(`Opensquat API error for ${domain}: ${error.message}`, 'error');
+                this.logActivity(`No answer for ${domain}: ${error.message}`, 'error');
                 console.error('Opensquat API error:', error);
             }
         }
@@ -511,6 +517,7 @@ class EnhancedPhishingMonitor {
                 });
             }
         });
+        this.updateStats();
     }
 
     addToOpensquatFeed(domain, originalDomain, similarity, threatLevel) {
@@ -519,20 +526,12 @@ class EnhancedPhishingMonitor {
         
         entry.className = `threat-item threat-${threatLevel} new-item`;
         
-        const now = new Date().toLocaleTimeString();
+        const now = new Date().toLocaleTimeString('en-GB', { timeStyle: 'short' });
         
         entry.innerHTML = `
-            <div class="threat-source source-opensquat">Opensquat</div>
-            <div class="threat-domain">${domain}</div>
-            <div class="threat-details">
-                Similar to: ${originalDomain}<br>
-                Newly registered domain<br>
-                Detected: ${now}
-            </div>
-            <div class="threat-meta">
-                <span class="threat-similarity">${Math.round(similarity * 100)}% similar</span>
-                <span>${now}</span>
-            </div>
+            <div class="threat-domain">${esc(domain)}</div>
+            <div class="threat-details">Resembles ${esc(originalDomain)}, ${Math.round(similarity * 100)}% alike, ${now}</div>
+            <div class="level">${LEVEL[threatLevel]}</div>
         `;
 
         entry.addEventListener('click', () => {
@@ -547,7 +546,7 @@ class EnhancedPhishingMonitor {
         });
 
         // Remove empty state if present
-        const emptyState = feed.querySelector('.empty-state');
+        const emptyState = feed.querySelector('.empty');
         if (emptyState) {
             emptyState.remove();
         }
@@ -608,7 +607,7 @@ class EnhancedPhishingMonitor {
         this.saveData(this.storageKeys.threatHistory, this.threatHistory);
         this.updateThreatsDisplay();
         this.updateStats();
-        this.logActivity(`${threat.threatLevel.toUpperCase()} threat detected from ${threat.source}: ${threat.domain}`, 'error');
+        this.logActivity(`Found ${threat.domain} in ${SOURCE[threat.source]}, ${threat.threatLevel} risk`, 'error');
         
         // Play sound if enabled
         if (this.appSettings.soundAlerts) {
@@ -624,20 +623,23 @@ class EnhancedPhishingMonitor {
         
         // Basic domain validation
         if (!/^[a-zA-Z0-9][a-zA-Z0-9-]*[a-zA-Z0-9]*$/.test(domain)) {
-            this.logActivity(`Invalid domain format: ${domain}`, 'warning');
+            this.logActivity(`${domain} was not added: letters, digits and hyphens only, with no ending`, 'warning');
             return;
         }
         
         if (this.monitoredDomains.includes(domain)) {
-            this.logActivity(`Domain already monitored: ${domain}`, 'warning');
+            this.logActivity(`${domain} is already on the list`, 'warning');
             return;
         }
 
         this.monitoredDomains.push(domain);
         this.saveData(this.storageKeys.monitoredDomains, this.monitoredDomains);
         this.updateDomainsDisplay();
-        this.logActivity(`Added domain to monitoring: ${domain}`, 'success');
+        this.updateThreatsDisplay();
+        this.logActivity(`Added ${domain}`, 'success');
         input.value = '';
+
+        if (!this.ws) this.connectToCertstream();
 
         // Restart opensquat monitoring if needed
         if (this.opensquatEnabled && this.monitoredDomains.length === 1) {
@@ -649,7 +651,8 @@ class EnhancedPhishingMonitor {
         this.monitoredDomains = this.monitoredDomains.filter(d => d !== domain);
         this.saveData(this.storageKeys.monitoredDomains, this.monitoredDomains);
         this.updateDomainsDisplay();
-        this.logActivity(`Removed domain from monitoring: ${domain}`, 'info');
+        this.updateThreatsDisplay();
+        this.logActivity(`Removed ${domain}`, 'info');
 
         // Stop opensquat monitoring if no domains left
         if (this.monitoredDomains.length === 0) {
@@ -684,30 +687,28 @@ class EnhancedPhishingMonitor {
             }
         }
         
-        count.textContent = `${filteredThreats.length} Threats`;
-        
+        count.textContent = filteredThreats.length;
+
         if (filteredThreats.length === 0) {
-            container.innerHTML = '<div class="empty-state"><p>No threats match the current filter.</p></div>';
+            container.innerHTML = this.threatHistory.length || this.monitoredDomains.length
+                ? '<p class="empty">Nothing here yet. The page keeps looking while it is open.</p>'
+                : EXAMPLE;
             return;
         }
 
         container.innerHTML = filteredThreats.slice(0, 20).map(threat => `
-            <div class="threat-item threat-${threat.threatLevel}" onclick="monitor.showThreatDetail(${JSON.stringify(threat).replace(/"/g, '&quot;')})">
-                <div class="threat-source source-${threat.source}">${threat.source}</div>
-                <div class="threat-domain">${threat.domain}</div>
-                <div class="threat-details">
-                    Matched: ${threat.matchedKeyword} (${threat.matchType})<br>
-                    Detected: ${new Date(threat.detectedAt).toLocaleString()}<br>
-                    Threat Level: ${threat.threatLevel.toUpperCase()}
-                </div>
-                <div class="threat-meta">
-                    <span class="threat-similarity">${Math.round(threat.similarity * 100)}% similar</span>
-                    <button class="btn btn--sm btn--outline" onclick="event.stopPropagation(); monitor.dismissThreat('${threat.id}')">
-                        Dismiss
-                    </button>
-                </div>
+            <div class="threat-item threat-${esc(threat.threatLevel)}" data-id="${esc(threat.id)}">
+                <div class="threat-domain">${esc(threat.domain)}</div>
+                <div class="threat-details">${HOW[threat.matchType] || 'Matches'} ${esc(threat.matchedKeyword)}, from ${SOURCE[threat.source]}, ${new Date(threat.detectedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</div>
+                <div class="level">${LEVEL[threat.threatLevel]}</div>
+                <button type="button" class="dismiss">Dismiss</button>
             </div>
         `).join('');
+        container.querySelectorAll('.threat-item').forEach(row => {
+            const threat = this.threatHistory.find(t => String(t.id) === row.dataset.id);
+            row.addEventListener('click', () => this.showThreatDetail(threat));
+            row.querySelector('.dismiss').addEventListener('click', (e) => { e.stopPropagation(); this.dismissThreat(threat.id); });
+        });
     }
 
     dismissThreat(threatId) {
@@ -716,7 +717,7 @@ class EnhancedPhishingMonitor {
             threat.status = 'dismissed';
             this.saveData(this.storageKeys.threatHistory, this.threatHistory);
             this.updateThreatsDisplay();
-            this.logActivity(`Dismissed threat: ${threat.domain}`, 'info');
+            this.logActivity(`Dismissed ${threat.domain}`, 'info');
         }
     }
 
@@ -724,49 +725,29 @@ class EnhancedPhishingMonitor {
         const modal = document.getElementById('threat-detail-modal');
         const content = document.getElementById('threat-detail-content');
         
-        content.innerHTML = `
-            <div class="detail-section">
-                <h4>Basic Information</h4>
-                <div class="detail-grid">
-                    <span class="detail-label">Domain:</span>
-                    <span class="detail-value">${threat.domain}</span>
-                    <span class="detail-label">Source:</span>
-                    <span class="detail-value">${threat.source}</span>
-                    <span class="detail-label">Threat Level:</span>
-                    <span class="detail-value">${threat.threatLevel}</span>
-                    <span class="detail-label">Similarity:</span>
-                    <span class="detail-value">${Math.round((threat.similarity || 0) * 100)}%</span>
-                    <span class="detail-label">Matched Keyword:</span>
-                    <span class="detail-value">${threat.matchedKeyword || 'N/A'}</span>
-                    <span class="detail-label">Match Type:</span>
-                    <span class="detail-value">${threat.matchType || 'N/A'}</span>
-                    <span class="detail-label">Detected At:</span>
-                    <span class="detail-value">${new Date(threat.detectedAt || Date.now()).toLocaleString()}</span>
-                </div>
-            </div>
-            ${threat.certificate ? `
-                <div class="detail-section">
-                    <h4>Certificate Information</h4>
-                    <div class="detail-grid">
-                        <span class="detail-label">Issuer:</span>
-                        <span class="detail-value">${threat.certificate.leaf_cert?.issuer?.CN || 'Unknown'}</span>
-                        <span class="detail-label">Serial Number:</span>
-                        <span class="detail-value">${threat.certificate.leaf_cert?.serial_number || 'Unknown'}</span>
-                        <span class="detail-label">Not Before:</span>
-                        <span class="detail-value">${threat.certificate.leaf_cert?.not_before || 'Unknown'}</span>
-                        <span class="detail-label">Not After:</span>
-                        <span class="detail-value">${threat.certificate.leaf_cert?.not_after || 'Unknown'}</span>
-                    </div>
-                </div>
-            ` : ''}
-        `;
-        
+        const match = threat.matchResult || {};
+        const leaf = threat.certificate?.leaf_cert;
+        const day = (v) => typeof v === 'number' ? new Date(v * 1000).toLocaleDateString('en-GB', { dateStyle: 'long' }) : v;
+        const facts = [
+            ['Name', threat.domain],
+            ['Found in', SOURCE[threat.source]],
+            ['Risk', LEVEL[threat.threatLevel || this.calculateThreatLevel(match.score ?? threat.similarity ?? 0)]],
+            ['Your word', threat.matchedKeyword || match.keyword || threat.originalDomain],
+            ['Alike', Math.round((threat.similarity ?? match.score ?? 0) * 100) + '%'],
+            ['Found at', threat.detectedAt?.includes('T') ? new Date(threat.detectedAt).toLocaleString('en-GB') : threat.detectedAt],
+            ['Issued by', leaf?.issuer?.CN || leaf?.issuer?.O],
+            ['Serial number', leaf?.serial_number],
+            ['Valid from', day(leaf?.not_before)],
+            ['Valid until', day(leaf?.not_after)]
+        ].filter(f => f[1]);
+        content.innerHTML = `<dl class="facts">${facts.map(f => `<dt>${f[0]}</dt><dd>${esc(f[1])}</dd>`).join('')}</dl>`;
+
         this.showModal('threat-detail-modal');
     }
 
     async manualOpensquatCheck() {
         if (this.opensquatUsage.count >= 5) {
-            this.logActivity('Cannot perform manual check: daily limit reached', 'warning');
+            this.logActivity('The 5 checks of today are used', 'warning');
             return;
         }
         
@@ -776,24 +757,24 @@ class EnhancedPhishingMonitor {
     toggleCertstreamFeed() {
         this.certstreamPaused = !this.certstreamPaused;
         const btn = document.getElementById('pause-certstream');
-        btn.textContent = this.certstreamPaused ? '▶️ Resume' : '⏸️ Pause';
-        this.logActivity(`Certstream feed ${this.certstreamPaused ? 'paused' : 'resumed'}`, 'info');
+        btn.textContent = this.certstreamPaused ? 'Resume' : 'Pause';
+        this.logActivity(this.certstreamPaused ? 'Paused the certificates' : 'Reading certificates again', 'info');
     }
 
     clearCertstreamFeed() {
         document.getElementById('certstream-feed').innerHTML = 
-            '<div class="empty-state"><p>Waiting for matching certificates...</p><p class="feed-note">Only certificates matching your monitored domains will appear here.</p></div>';
+            '<p class="empty">Certificates that carry one of your words appear here as they are issued.</p>';
         this.certstreamData = [];
         this.saveData(this.storageKeys.certstreamData, this.certstreamData);
-        this.logActivity('Certstream feed cleared', 'info');
+        this.logActivity('Cleared the certificates', 'info');
     }
 
     clearOpensquatFeed() {
         document.getElementById('opensquat-feed').innerHTML = 
-            '<div class="empty-state"><p>No Opensquat data yet...</p><p class="feed-note">Newly registered suspicious domains will appear here.</p></div>';
+            '<p class="empty">Names registered in the last days that resemble your words appear here.</p>';
         this.opensquatData = [];
         this.saveData(this.storageKeys.opensquatData, this.opensquatData);
-        this.logActivity('Opensquat feed cleared', 'info');
+        this.logActivity('Cleared the newly registered names', 'info');
     }
 
     incrementOpensquatUsage() {
@@ -818,22 +799,22 @@ class EnhancedPhishingMonitor {
         this.saveData(this.storageKeys.opensquatUsage, this.opensquatUsage);
         this.updateOpensquatUI();
         this.updateConnectionStatus('opensquat', true);
-        this.logActivity('Opensquat usage counter reset', 'info');
+        this.logActivity('The counter of checks is back to zero', 'info');
     }
 
     updateOpensquatUI() {
-        document.getElementById('opensquat-usage').textContent = `${this.opensquatUsage.count}/5`;
+        document.getElementById('opensquat-usage').textContent = `${this.opensquatUsage.count} of 5`;
         document.getElementById('opensquat-last-check').textContent = 
             this.opensquatUsage.lastCheck ? 
-            new Date(this.opensquatUsage.lastCheck).toLocaleTimeString() : 'Never';
-        document.getElementById('current-usage').textContent = `${this.opensquatUsage.count}/5`;
+            new Date(this.opensquatUsage.lastCheck).toLocaleTimeString('en-GB', { timeStyle: 'short' }) : 'never';
+        document.getElementById('current-usage').textContent = `${this.opensquatUsage.count} of 5`;
         document.getElementById('opensquat-found').textContent = this.stats.opensquatFound;
     }
 
     updateNextCheckTime() {
         const intervalMs = this.opensquatInterval * 60 * 1000;
         const nextCheck = new Date(Date.now() + intervalMs);
-        document.getElementById('next-check').textContent = nextCheck.toLocaleTimeString();
+        document.getElementById('next-check').textContent = nextCheck.toLocaleTimeString('en-GB', { timeStyle: 'short' });
     }
 
     updateDomainsDisplay() {
@@ -843,13 +824,15 @@ class EnhancedPhishingMonitor {
         count.textContent = this.monitoredDomains.length;
         
         container.innerHTML = this.monitoredDomains.map(domain => `
-            <div class="domain-item">
-                <span class="domain-name">${domain}</span>
-                <button class="remove-domain" onclick="monitor.removeDomain('${domain}')">
-                    ✕
-                </button>
-            </div>
+            <li class="domain-item">
+                <span class="domain-name">${esc(domain)}</span>
+                <button type="button" class="remove-domain" aria-label="Remove ${esc(domain)}">Remove</button>
+            </li>
         `).join('');
+        container.querySelectorAll('.remove-domain').forEach((btn, i) => {
+            const domain = this.monitoredDomains[i];
+            btn.addEventListener('click', () => this.removeDomain(domain));
+        });
     }
 
     updateStats() {
@@ -861,35 +844,23 @@ class EnhancedPhishingMonitor {
         document.getElementById('alerts-sent').textContent = this.stats.alertsSent;
     }
 
-    startUptimeCounter() {
-        setInterval(() => {
-            const uptime = Date.now() - this.startTime;
-            const hours = Math.floor(uptime / 3600000);
-            const minutes = Math.floor((uptime % 3600000) / 60000);
-            const seconds = Math.floor((uptime % 60000) / 1000);
-            
-            const uptimeDisplay = document.getElementById('uptime');
-            if (uptimeDisplay) {
-                uptimeDisplay.textContent = 
-                    `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-            }
-        }, 1000);
-    }
-
     updateConnectionStatus(service, status) {
         const indicator = document.getElementById(`${service}-status`);
         if (indicator) {
-            let className = 'status-dot ';
-            if (status === true) className += 'status-online';
-            else if (status === 'warning') className += 'status-warning';
-            else className += 'status-offline';
-            indicator.className = className;
+            const words = {
+                certstream: { on: 'reading', warn: 'paused', off: 'not connected' },
+                opensquat: { on: 'watching', warn: 'used up for today', off: 'not checked yet' }
+            }[service];
+            const state = status === true ? 'on' : status === 'warning' ? 'warn' : 'off';
+            indicator.className = state;
+            indicator.textContent = words[state];
         }
     }
 
     updateEmailStatus(configured) {
         const indicator = document.getElementById('email-status');
-        indicator.className = `status-dot ${configured ? 'status-online' : 'status-offline'}`;
+        indicator.className = configured ? 'on' : 'off';
+        indicator.textContent = configured ? 'on' : 'off';
     }
 
     logActivity(message, type = 'info') {
@@ -897,10 +868,10 @@ class EnhancedPhishingMonitor {
         const item = document.createElement('div');
         item.className = `activity-item activity-${type}`;
         
-        const time = new Date().toLocaleTimeString();
+        const time = new Date().toLocaleTimeString('en-GB', { timeStyle: 'short' });
         item.innerHTML = `
             <span class="activity-time">${time}</span>
-            <span class="activity-message">${message}</span>
+            <span class="activity-message">${esc(message)}</span>
         `;
         
         feed.insertBefore(item, feed.firstChild);
@@ -950,7 +921,7 @@ class EnhancedPhishingMonitor {
             this.updateEmailStatus(true);
         }
 
-        this.logActivity('Email settings saved', 'success');
+        this.logActivity('Saved the email settings', 'success');
     }
 
     loadEmailSettings() {
@@ -1001,26 +972,26 @@ class EnhancedPhishingMonitor {
             );
 
             this.stats.alertsSent++;
-            this.logActivity(`Email alert sent for ${threat.domain}`, 'success');
+            this.logActivity(`Sent an email about ${threat.domain}`, 'success');
         } catch (error) {
-            this.logActivity('Failed to send email alert', 'error');
+            this.logActivity('The email was not sent', 'error');
             console.error('Email error:', error);
         }
     }
 
     async sendTestEmail() {
         if (!this.emailSettings.serviceId || !this.emailSettings.alertEmail) {
-            this.logActivity('Email settings incomplete', 'error');
+            this.logActivity('Fill in the email settings first', 'error');
             return;
         }
 
         try {
             const templateParams = {
                 to_email: this.emailSettings.alertEmail,
-                threat_domain: 'test-phishing-domain.com',
+                threat_domain: 'mybrand-login-verify.example',
                 source: 'test',
-                matched_keyword: 'test-keyword',
-                threat_level: 'TEST ALERT',
+                matched_keyword: 'mybrand',
+                threat_level: 'TEST',
                 similarity_score: '95%',
                 detection_time: new Date().toLocaleString(),
                 dashboard_url: window.location.href
@@ -1032,9 +1003,9 @@ class EnhancedPhishingMonitor {
                 templateParams
             );
 
-            this.logActivity('Test email sent successfully', 'success');
+            this.logActivity('The test email was sent', 'success');
         } catch (error) {
-            this.logActivity('Test email failed', 'error');
+            this.logActivity('The test email was not sent', 'error');
             console.error('Test email error:', error);
         }
     }
@@ -1078,7 +1049,7 @@ class EnhancedPhishingMonitor {
                     usage: this.opensquatUsage,
                     exportTime: new Date().toISOString()
                 };
-                filename = 'enhanced_dashboard_export.json';
+                filename = 'phishing_monitor_export.json';
                 break;
         }
         
@@ -1090,11 +1061,11 @@ class EnhancedPhishingMonitor {
         a.click();
         URL.revokeObjectURL(url);
         
-        this.logActivity(`Data exported: ${filename}`, 'info');
+        this.logActivity(`Saved ${filename}`, 'info');
     }
 
     clearAllData() {
-        if (confirm('Are you sure you want to clear all data? This cannot be undone.')) {
+        if (confirm('Delete your words, results and settings from this browser? They cannot be brought back.')) {
             Object.values(this.storageKeys).forEach(key => {
                 localStorage.removeItem(key);
             });
@@ -1109,7 +1080,7 @@ class EnhancedPhishingMonitor {
             this.updateUI();
             this.clearCertstreamFeed();
             this.clearOpensquatFeed();
-            this.logActivity('All data cleared', 'warning');
+            this.logActivity('Everything was deleted from this browser', 'warning');
         }
     }
 
@@ -1144,7 +1115,7 @@ class EnhancedPhishingMonitor {
 }
 
 // Initialize the application
-const monitor = new EnhancedPhishingMonitor();
+const monitor = new PhishingMonitor();
 
 // Global functions for event handlers
 window.monitor = monitor;
