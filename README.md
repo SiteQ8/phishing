@@ -23,6 +23,8 @@ cd phishing
 python3 -m http.server 8000 --directory docs
 ```
 
+`node tests/match.test.js` asks the page's own code which names it keeps.
+
 ## Use it
 
 1. Add a word in letters, digits and hyphens, with no ending: `mybrand`, not `mybrand.com`.
@@ -46,13 +48,16 @@ Settings holds the rest: how alike a name must be, how often to look for new nam
 | Contains the word | 90% | High |
 | Is close to the word, by edit distance | From the percentage in Settings, 75% at first | High from 90%, medium from 75% |
 
+The ending does not count, and each part between dots and hyphens is compared on its own, so `paypa1.com` and `paypa1-secure.com` are both found for the word `paypal`.
+
 Only high and medium names stay on the list. The page shows the latest 20, and the export holds them all.
 
 ## Limits
 
 - It works while the page is open. For a watch that never sleeps, run [PhishWatch](https://github.com/SiteQ8/PhishWatch) on a server.
-- The edit distance is measured on the whole name with its ending, so a changed letter in a short word, such as `paypa1.com`, is not caught.
-- Newly registered names are judged by edit distance alone, so most of them stay in their own panel and do not reach the list.
+- One changed letter leaves a word of four letters 75% alike, which is enough for the list. A word of three is then 67% alike: it shows only under Certificates, and only when the percentage in Settings is 65 or less.
+- Short words are one letter away from ordinary ones. Raise the percentage when too many names appear.
+- Newly registered names are judged by edit distance alone, so one that runs your word into another, such as `paypallogin.com`, stays in its own panel and does not reach the list.
 - Your words, results and email settings are kept in the storage of the browser, and anyone who uses the same browser can read them.
 - A name on the list deserves a look. It does not prove that its owner is a fraudster.
 

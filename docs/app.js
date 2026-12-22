@@ -323,16 +323,27 @@ class PhishingMonitor {
                 if (score > bestMatch.score) {
                     bestMatch = { match: true, score, type: 'substring', keyword: monitoredDomain };
                 }
+                continue;
             }
             
             // 3. Similarity match (typosquatting detection)
-            const similarity = this.calculateLevenshteinSimilarity(certificateDomain, monitoredDomain);
+            const similarity = this.nameSimilarity(certificateDomain, monitoredDomain);
             if (similarity >= this.appSettings.similarityThreshold && similarity > bestMatch.score) {
                 bestMatch = { match: true, score: similarity, type: 'similar', keyword: monitoredDomain };
             }
         }
 
         return bestMatch;
+    }
+
+    // What stands before the ending is compared part by part, between dots and between hyphens,
+    // so that .com and a long tail do not hide one changed letter. .com.kw is one ending.
+    nameSimilarity(name, word) {
+        const labels = name.split('.').filter(Boolean);
+        const two = labels.length > 2 && labels[labels.length - 1].length === 2
+            && /^(com|co|net|org|gov|edu|ac|mil|sch|ind)$/.test(labels[labels.length - 2]);
+        const parts = labels.slice(0, two ? -2 : -1).flatMap(label => [label, ...label.split('-')]);
+        return Math.max(0, ...parts.map(part => this.calculateLevenshteinSimilarity(part, word)));
     }
 
     calculateLevenshteinSimilarity(str1, str2) {
@@ -506,7 +517,7 @@ class PhishingMonitor {
             
             if (!existingThreat) {
                 this.stats.opensquatFound++;
-                const similarity = this.calculateLevenshteinSimilarity(suspiciousDomain, originalDomain);
+                const similarity = this.nameSimilarity(suspiciousDomain, originalDomain);
                 const threatLevel = this.calculateThreatLevel(similarity);
                 
                 this.addToOpensquatFeed(suspiciousDomain, originalDomain, similarity, threatLevel);
