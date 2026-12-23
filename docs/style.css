@@ -78,6 +78,7 @@ input[type='text'], input[type='email'], select { min-height: 46px; padding: 6px
 .usage div { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; border-top: 1px solid var(--line); }
 .usage dt { color: var(--soft); }
 .usage dd { text-align: end; font-variant-numeric: tabular-nums; }
+.usage + .btn { margin-top: 12px; }
 
 .head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 40px; }
 .head h2 { flex: 1 1 0; min-width: min-content; }
@@ -104,23 +105,17 @@ input[type='text'], input[type='email'], select { min-height: 46px; padding: 6px
 .example .threat-item { cursor: default; }
 .example .threat-item:hover .threat-domain { text-decoration: none; }
 
-/* the figures and the two sources */
+/* the figures and the log of the page */
 .low { margin-top: 44px; padding-top: 30px; border-top: 1px solid var(--line); background: var(--fill); }
-.figures { display: grid; grid-template-columns: repeat(5, auto); justify-content: space-between; gap: 14px 40px; padding-bottom: 28px; }
+.figures { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 14px 40px; padding-bottom: 28px; }
 .figures div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
 .figures dt { color: var(--soft); font-size: .9375rem; }
 .figures dd { font: 600 1.625rem/1.25 var(--sans); font-variant-numeric: tabular-nums; }
 
-.feeds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 32px; align-items: stretch; border-top: 1px solid var(--ink); }
-.feeds section { padding: 18px 0 30px; }
-.feeds section + section { padding-inline-start: 32px; border-inline-start: 1px solid var(--line); }
-.feeds h2 { font-size: 1.0625rem; }
-.feeds .btn.plain { padding-inline: 10px; font-size: .9375rem; }
+.log { padding: 18px 0 30px; border-top: 1px solid var(--ink); }
+.log h2 { font-size: 1.0625rem; }
+.log .list { max-height: 260px; margin-top: 8px; border-top: 1px solid var(--line); }
 .sub { color: var(--soft); font-size: .9375rem; }
-.feeds .sub { margin: 4px 0 8px; }
-.feeds .list { border-top: 1px solid var(--line); }
-.feeds .threat-item { gap: 0 14px; padding-right: 0; }
-.feeds .threat-domain { font-size: .9375rem; }
 #activity-feed:empty::before { content: 'Nothing yet. What the page does is written here, with the time.'; display: block; padding: 16px 0; color: var(--soft); }
 .activity-item { display: flex; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: .9375rem; }
 .activity-time { flex: none; color: var(--soft); font-family: var(--mono); }
@@ -148,22 +143,16 @@ input[type='text'], input[type='email'], select { min-height: 46px; padding: 6px
 .facts dt { padding-inline-end: 28px; color: var(--soft); }
 .facts dd { overflow-wrap: anywhere; }
 
-@media (min-width: 961px) and (max-width: 1140px) {
-  .feeds { gap: 0 24px; }
-  .feeds section + section { padding-inline-start: 24px; }
-  .feeds .head h2 { flex: 1 0 100%; }
-}
 @media (max-width: 960px) {
-  .desk, .feeds { grid-template-columns: minmax(0, 1fr); }
+  .desk { grid-template-columns: minmax(0, 1fr); }
   .watch { padding-inline-end: 0; border-inline-end: 0; border-bottom: 1px solid var(--line); }
   .found { min-height: 0; padding-inline-start: 0; }
-  .feeds section + section { padding-inline-start: 0; border-inline-start: 0; border-top: 1px solid var(--ink); }
-  .figures { grid-template-columns: repeat(3, auto); }
+  .figures { grid-template-columns: repeat(2, auto); justify-content: start; gap: 14px 64px; }
   .list { max-height: none; }
 }
 @media (max-width: 600px) {
   .top .wrap { padding-block: 10px 4px; }
   .modal-content { padding: 18px 16px 20px; }
   .filters { gap: 0 15px; font-size: .9375rem; }
-  .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .figures { gap: 14px 24px; }
 }

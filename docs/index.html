@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Phishing Monitor: names that carry your brand</title>
-<meta name="description" content="Watches new certificates and newly registered names in your browser, and shows the ones that carry a word you choose.">
+<meta name="description" content="Reads new certificates in your browser, and shows the names that carry a word you choose and how new each domain is.">
 <meta name="author" content="Ali AlEnezi">
 <link rel="canonical" href="https://siteq8.github.io/phishing/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Phishing Monitor">
-<meta property="og:description" content="Watches new certificates and newly registered names in your browser, and shows the ones that carry a word you choose.">
+<meta property="og:description" content="Reads new certificates in your browser, and shows the names that carry a word you choose and how new each domain is.">
 <meta property="og:url" content="https://siteq8.github.io/phishing/">
 <link rel="icon" type="image/svg+xml" href="about/mark.svg">
 <link rel="stylesheet" href="style.css">
@@ -35,10 +35,9 @@
 
 <main class="wrap">
   <section class="intro">
-    <p class="lead">New certificates and domains that carry your company’s name are listed here while this page is open.</p>
+    <p class="lead">New certificates that carry your company’s name are listed here while this page is open.</p>
     <dl class="state" id="state">
-      <div><dt>Certificates</dt><dd id="certstream-status">waiting for a word</dd></div>
-      <div><dt>Newly registered names</dt><dd id="opensquat-status">waiting for a word</dd></div>
+      <div><dt>Certificates</dt><dd id="logs-status">waiting for a word</dd></div>
       <div><dt>Email alerts</dt><dd id="email-status">off</dd></div>
     </dl>
   </section>
@@ -57,9 +56,10 @@
       <p class="count"><span id="domains-count">0</span> on the list</p>
       <ul id="domains-list"></ul>
       <dl class="usage">
-        <div><dt>Name checks today</dt><dd id="opensquat-usage">0 of 5</dd></div>
-        <div><dt>Next check</dt><dd id="next-check">when you add a word</dd></div>
+        <div><dt>Certificates read</dt><dd id="read-count">0</dd></div>
+        <div><dt>The latest is from</dt><dd id="read-last">none yet</dd></div>
       </dl>
+      <button type="button" class="btn plain" id="pause">Pause</button>
     </section>
 
     <section class="found" id="found" aria-labelledby="found-h">
@@ -71,8 +71,7 @@
       <div class="filters" role="group" aria-label="Show">
         <button type="button" class="filter-btn active" data-filter="all">All</button>
         <button type="button" class="filter-btn" data-filter="high">High risk</button>
-        <button type="button" class="filter-btn" data-filter="certstream">From certificates</button>
-        <button type="button" class="filter-btn" data-filter="opensquat">Newly registered</button>
+        <button type="button" class="filter-btn" data-filter="new">New domains</button>
       </div>
       <div id="threats-list" class="list"></div>
     </section>
@@ -83,42 +82,19 @@
 <div class="low">
   <div class="wrap">
   <dl class="figures" id="figures">
-    <div><dt>Certificates read</dt><dd id="certstream-processed">0</dd></div>
-    <div><dt>Found in certificates</dt><dd id="certstream-stats">0</dd></div>
-    <div><dt>Found newly registered</dt><dd id="opensquat-stats">0</dd></div>
-    <div><dt>Kept in the list</dt><dd id="total-threats">0</dd></div>
+    <div><dt>Found since you opened the page</dt><dd id="found-count">0</dd></div>
+    <div><dt>On domains less than 30 days old</dt><dd id="fresh-count">0</dd></div>
+    <div><dt>On the list now</dt><dd id="total-threats">0</dd></div>
     <div><dt>Emails sent</dt><dd id="alerts-sent">0</dd></div>
   </dl>
 
-  <div class="feeds" id="feeds">
-    <section aria-labelledby="cert-h">
-      <div class="head">
-        <h2 id="cert-h">Certificates</h2>
-        <button type="button" class="btn plain" id="pause-certstream">Pause</button>
-        <button type="button" class="btn plain" id="clear-certstream">Clear</button>
-      </div>
-      <p class="sub">Matches since you opened the page: <span id="certstream-matched">0</span></p>
-      <div id="certstream-feed" class="list"><p class="empty">Certificates that carry one of your words appear here as they are issued.</p></div>
-    </section>
-
-    <section aria-labelledby="squat-h">
-      <div class="head">
-        <h2 id="squat-h">Newly registered</h2>
-        <button type="button" class="btn plain" id="refresh-opensquat">Check now</button>
-        <button type="button" class="btn plain" id="clear-opensquat">Clear</button>
-      </div>
-      <p class="sub"><span id="opensquat-found">0</span> found, last check <span id="opensquat-last-check">never</span></p>
-      <div id="opensquat-feed" class="list"><p class="empty">Names registered in the last days that resemble your words appear here.</p></div>
-    </section>
-
-    <section aria-labelledby="log-h">
-      <div class="head"><h2 id="log-h">What happened</h2></div>
-      <div id="activity-feed" class="list log"></div>
-    </section>
-  </div>
+  <section class="log" id="log" aria-labelledby="log-h">
+    <h2 id="log-h">What happened</h2>
+    <div id="activity-feed" class="list"></div>
+  </section>
 
   <footer class="foot">
-    <p>Phishing Monitor is by <a href="https://3li.info">Ali AlEnezi</a>, under the MIT licence. Your words and results are kept in this browser. Only the words leave it, to look for newly registered names.</p>
+    <p>Phishing Monitor is by <a href="https://3li.info">Ali AlEnezi</a>, under the MIT licence. Your words and results stay in this browser, except in the email alerts that you set up. For each domain it finds, it asks the registry when it was registered.</p>
   </footer>
   </div>
 </div>
@@ -132,7 +108,6 @@
     </div>
     <div class="filters">
       <button type="button" class="tab-btn active" data-tab="monitoring">Monitoring</button>
-      <button type="button" class="tab-btn" data-tab="opensquat">Newly registered</button>
       <button type="button" class="tab-btn" data-tab="email">Email</button>
       <button type="button" class="tab-btn" data-tab="export">Data</button>
     </div>
@@ -141,23 +116,9 @@
       <label class="field" for="similarity-threshold"><span>How alike a name must be: <b id="threshold-value">75%</b></span>
         <input type="range" id="similarity-threshold" min="0.6" max="1" step="0.05" value="0.75">
       </label>
-      <label class="check"><input type="checkbox" id="certstream-filtering" checked> Read the certificate feed</label>
+      <label class="check"><input type="checkbox" id="ask-dates" checked> Ask the registry when each domain was registered</label>
       <label class="check"><input type="checkbox" id="auto-alerts" checked> Send an email for each name found</label>
       <label class="check"><input type="checkbox" id="sound-alerts" checked> Play a sound</label>
-    </div>
-
-    <div id="opensquat-tab" class="tab-content">
-      <label class="check"><input type="checkbox" id="opensquat-enabled" checked> Look for newly registered names</label>
-      <label class="field" for="opensquat-interval">Look every
-        <select id="opensquat-interval">
-          <option value="20">20 minutes</option>
-          <option value="30">30 minutes</option>
-          <option value="60">hour</option>
-          <option value="120">2 hours</option>
-        </select>
-      </label>
-      <p class="sub">Your words are sent to the free service at api.domainsec.io, which answers 5 questions a day. Used today: <span id="current-usage">0 of 5</span>.</p>
-      <button type="button" class="btn plain" id="reset-usage">Set the counter to zero</button>
     </div>
 
     <div id="email-tab" class="tab-content">
@@ -179,8 +140,6 @@
       <p class="sub">Each file is JSON.</p>
       <div class="row">
         <button type="button" class="btn plain" id="export-threats">Names found</button>
-        <button type="button" class="btn plain" id="export-certstream">Certificates</button>
-        <button type="button" class="btn plain" id="export-opensquat">Newly registered</button>
         <button type="button" class="btn plain" id="export-domains">Your words</button>
         <button type="button" class="btn plain" id="export-logs">What happened</button>
       </div>
@@ -201,13 +160,14 @@
 </div>
 
 <script src="match.js"></script>
+<script src="logs.js"></script>
 <script src="app.js"></script>
 <!-- guide -->
 <dialog class="sq sq-notice" id="sq-notice" aria-labelledby="sq-nh" aria-describedby="sq-np">
   <div class="sq-in">
     <img src="about/mark.svg" width="52" height="52" alt="">
     <h2 id="sq-nh"><span data-l="ar" lang="ar" dir="rtl">تنويه</span><span data-l="en" lang="en" dir="ltr">Disclaimer</span></h2>
-    <p id="sq-np"><span data-l="ar" lang="ar" dir="rtl">هذه الصفحة عمل مستقل لعلي العنزي، وترسل الكلمات التي تضيفها إلى خدمة api.domainsec.io لتبحث عن الأسماء الجديدة، والاسم الذي يظهر فيها يستحق النظر ولا يثبت وحده أن صاحبه محتال.</span><span data-l="en" lang="en" dir="ltr">Phishing Monitor is independent work by Ali AlEnezi. The words you add are sent to api.domainsec.io, which looks for new names. A name shown here deserves a look, but it does not prove that its owner is a fraudster.</span></p>
+    <p id="sq-np"><span data-l="ar" lang="ar" dir="rtl">هذه الصفحة عمل مستقل لعلي العنزي، وكلماتك تبقى في متصفحك، وإذا وجدت الصفحة اسما سألت الجهة التي تسجل النطاقات متى سجل، والاسم الذي يظهر فيها يستحق النظر ولا يثبت وحده أن صاحبه محتال.</span><span data-l="en" lang="en" dir="ltr">Phishing Monitor is independent work by Ali AlEnezi. Your words stay in your browser. When a name is found, the page asks the registry when its domain was registered. A name shown here deserves a look, but it does not prove that its owner is a fraudster.</span></p>
     <div class="sq-go">
       <button type="button" class="sq-btn" data-enter autofocus><span data-l="ar" lang="ar" dir="rtl">ابدأ الاستخدام</span><span data-l="en" lang="en" dir="ltr">Continue</span></button>
       <button type="button" class="sq-text" data-tour><span data-l="ar" lang="ar" dir="rtl">جولة في الأداة</span><span data-l="en" lang="en" dir="ltr">Take the tour</span></button>
@@ -220,11 +180,11 @@
   <div class="sq-card">
     <p class="sq-n"></p>
     <div aria-live="polite">
-      <div class="sq-step" data-at="#state" hidden><h2><span data-l="ar" lang="ar" dir="rtl">ما يعمل الآن</span><span data-l="en" lang="en" dir="ltr">What is running</span></h2><p><span data-l="ar" lang="ar" dir="rtl">حالة المصدرين وحالة التنبيه بالبريد، ومن الإعدادات في أعلى الصفحة تشغل كلا منها أو توقفه.</span><span data-l="en" lang="en" dir="ltr">The two sources and the email alerts. Settings, at the top of the page, turns each one on or off.</span></p></div>
-      <div class="sq-step" data-at="#watch" hidden><h2><span data-l="ar" lang="ar" dir="rtl">كلماتك</span><span data-l="en" lang="en" dir="ltr">Your words</span></h2><p><span data-l="ar" lang="ar" dir="rtl">أضف اسم شركتك أو منتجك بالحروف الإنجليزية، فتبدأ الصفحة بالبحث فورا.</span><span data-l="en" lang="en" dir="ltr">Add the name of your company or product, and the page starts to look at once.</span></p></div>
-      <div class="sq-step" data-at="#found" hidden><h2><span data-l="ar" lang="ar" dir="rtl">الأسماء التي وجدت</span><span data-l="en" lang="en" dir="ltr">Names found</span></h2><p><span data-l="ar" lang="ar" dir="rtl">اختر اسما لترى تفاصيل شهادته، وأخف ما تأكدت من سلامته.</span><span data-l="en" lang="en" dir="ltr">Choose a name to see its certificate, and dismiss the ones you have checked.</span></p></div>
-      <div class="sq-step" data-at="#figures" hidden><h2><span data-l="ar" lang="ar" dir="rtl">الأرقام</span><span data-l="en" lang="en" dir="ltr">The figures</span></h2><p><span data-l="ar" lang="ar" dir="rtl">كم شهادة قرئت منذ أن فتحت الصفحة وكم اسما بقي في القائمة.</span><span data-l="en" lang="en" dir="ltr">How many certificates were read since you opened the page and how many names stayed on the list.</span></p></div>
-      <div class="sq-step" data-at="#feeds" hidden><h2><span data-l="ar" lang="ar" dir="rtl">المصدران وسجل ما جرى</span><span data-l="en" lang="en" dir="ltr">The two sources and the log</span></h2><p><span data-l="ar" lang="ar" dir="rtl">ما وصل من كل مصدر على حدة، ثم سجل بما فعلته الصفحة ومتى.</span><span data-l="en" lang="en" dir="ltr">What came from each source by itself, then a log of what the page did and when.</span></p></div>
+      <div class="sq-step" data-at="#state" hidden><h2><span data-l="ar" lang="ar" dir="rtl">ما يعمل الآن</span><span data-l="en" lang="en" dir="ltr">What is running</span></h2><p><span data-l="ar" lang="ar" dir="rtl">هل تجيب سجلات الشهادات، وهل يعمل التنبيه بالبريد الذي تجهزه من الإعدادات في أعلى الصفحة.</span><span data-l="en" lang="en" dir="ltr">Whether the certificate logs answer, and whether the email alerts work. You set the alerts up in Settings, at the top of the page.</span></p></div>
+      <div class="sq-step" data-at="#watch" hidden><h2><span data-l="ar" lang="ar" dir="rtl">كلماتك</span><span data-l="en" lang="en" dir="ltr">Your words</span></h2><p><span data-l="ar" lang="ar" dir="rtl">أضف اسم شركتك أو منتجك بالحروف الإنجليزية فتبدأ الصفحة بالقراءة فورا، والعدد الذي تحتها يدلك على أنها تعمل.</span><span data-l="en" lang="en" dir="ltr">Add the name of your company or product, and the page starts to read at once. The count below shows that it is at work.</span></p></div>
+      <div class="sq-step" data-at="#found" hidden><h2><span data-l="ar" lang="ar" dir="rtl">الأسماء التي وجدت</span><span data-l="en" lang="en" dir="ltr">Names found</span></h2><p><span data-l="ar" lang="ar" dir="rtl">اختر اسما لترى شهادته ومتى سجل نطاقه، وأخف ما تأكدت من سلامته.</span><span data-l="en" lang="en" dir="ltr">Choose a name to see its certificate and when its domain was registered, and dismiss the ones you have checked.</span></p></div>
+      <div class="sq-step" data-at="#figures" hidden><h2><span data-l="ar" lang="ar" dir="rtl">الأرقام</span><span data-l="en" lang="en" dir="ltr">The figures</span></h2><p><span data-l="ar" lang="ar" dir="rtl">كم اسما وجدت الصفحة منذ أن فتحتها، وكم منها على نطاق جديد، وكم بقي في القائمة.</span><span data-l="en" lang="en" dir="ltr">How many names were found since you opened the page, how many of them stand on a new domain, and how many are still on the list.</span></p></div>
+      <div class="sq-step" data-at="#log" hidden><h2><span data-l="ar" lang="ar" dir="rtl">ما جرى</span><span data-l="en" lang="en" dir="ltr">What happened</span></h2><p><span data-l="ar" lang="ar" dir="rtl">ما فعلته الصفحة ومتى، وفيه كل اسم وجدته وكل مرة لم تجبها السجلات.</span><span data-l="en" lang="en" dir="ltr">What the page did and when: every name it found, and every time the logs did not answer.</span></p></div>
     </div>
     <div class="sq-go">
       <button type="button" class="sq-btn" data-next><span class="more"><span data-l="ar" lang="ar" dir="rtl">التالي</span><span data-l="en" lang="en" dir="ltr">Next</span></span><span class="last"><span data-l="ar" lang="ar" dir="rtl">إنهاء</span><span data-l="en" lang="en" dir="ltr">Done</span></span></button>

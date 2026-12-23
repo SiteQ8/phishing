@@ -14,7 +14,7 @@ function listFor(word, least) {
     const kept = !!word && (m.type !== 'similar' || m.score >= least), low = kept && Match.level(m.score) === 'low';
     let html = kept ? Match.marked(name, word, m.score) : esc(name);
     if (low) { const part = Match.parts(name).find((p) => Match.alike(p, word) === m.score); html = esc(name).replace(esc(part), (x) => `<mark>${x}</mark>`); }
-    rows.push({ n, name, html, kept, made: !!made, type: m.type, score: Math.round(m.score * 100), source: n % 3 === 1 ? 'new' : 'cert' });
+    rows.push({ n, name, html, kept, made: !!made, type: m.type, score: Math.round(m.score * 100) });
   }
   return rows;
 }
@@ -28,12 +28,13 @@ if (typeof document !== 'undefined') {
     svg.append(part('rect', { x: rtl ? '0' : '60%', width: '40%', height: '100%' }), part('line', { x1: at(least), x2: at(least), y1: '0', y2: '100%', class: 'least' }), part('circle', { cx: at(r.score), cy: '50%', r: '5' }));
     td.append(svg); return td;
   };
+  const ages = say('ages').split('|');
   const write = () => {
     const w = word.value.trim().toLowerCase(), good = /^[a-z0-9][a-z0-9-]*$/.test(w), least = Math.round(share.value * 100), rows = listFor(good ? w : '', +share.value), missed = rows[8];
     $('.wrong').hidden = good || !w; $('.share b').textContent = least + '%';
     $('.names tbody').replaceChildren(...rows.map((r) => {
       const tr = document.createElement('tr'), td = cell('n', ''); td.innerHTML = r.html; tr.className = (r.kept ? 'hit' : '') + (r.made ? '' : ' other');   // every name went through esc()
-      tr.append(td, cell('from', say(r.source)), axis(r, least), cell('what', r.kept && r.type !== 'similar' ? say('holds') : r.score + '%')); return tr;
+      tr.append(td, cell('from', ages[r.n - 1]), axis(r, least), cell('what', r.kept && r.type !== 'similar' ? say('holds') : r.score + '%')); return tr;
     }));
     $('.total b').textContent = rows.filter((r) => r.kept).length;
     $('.missed').hidden = !good || missed.kept; $('.let').hidden = !good || !missed.kept || missed.score >= 75;
