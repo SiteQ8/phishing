@@ -6,7 +6,8 @@
 
 const CertificateLogs = (() => {
 const LOG_LIST = 'https://www.gstatic.com/ct/log_list/v3/log_list.json';
-const FIRST = ['Tuscolo', 'Gouda', 'Eszigno']; // together they hold close to nine of every ten new certificates
+const FIRST = ['Tuscolo', 'Gouda', 'Eszigno', 'Trastevere']; // any three of them hold close to nine of every ten new certificates
+const READ = 3;              // logs read at a time
 const FILE = 256;            // certificates in one file
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
@@ -86,50 +87,44 @@ return class {
         if (this.run) return;
         const run = this.run = { logs: [], seen: new Set(), before: new Set() };
         for (let wait = 5000; this.run === run && !run.logs.length; wait = Math.min(wait * 2, 5 * MINUTE)) {
-            try {
-                run.logs = await this.open();
-            } catch {
-                if (this.run !== run) return;
-                this.state('silent');
-                await pause(wait);
-            }
+            await this.open(run).catch(() => {});
+            if (this.run !== run || run.logs.length) return;
+            this.state('silent');
+            await pause(wait);
         }
-        for (const log of run.logs) this.follow(log, run);
     }
 
     stop() {
         this.run = null;
     }
 
-    // The parts of three logs that receive what is issued today. When one of the three is gone,
-    // the next log in the public list that lets a page read its names takes its place.
-    async open() {
+    // The parts of three logs that receive what is issued today. When a log does not answer, the next one
+    // takes its place: first the four above, then any other in the public list that lets a page read its names.
+    async open(run) {
         const { operators } = await (await ask(LOG_LIST)).json();
         const logs = new Map(FIRST.map((name) => [name, []]));
         for (const part of operators.flatMap((o) => o.tiled_logs || [])) {
             if (!takesNew(part, Date.now())) continue;
             const name = part.description.split(' ').pop().split('20')[0]; // Tuscolo2027h1
-            logs.set(name, [...(logs.get(name) || []), part]);
+            const log = { name: part.description, url: part.monitoring_url.replace(/\/*$/, '/'), read: Date.now() };
+            logs.set(name, [...(logs.get(name) || []), log]);
         }
-        const open = [];
         let count = 0;
         for (const parts of logs.values()) {
-            const answers = await Promise.allSettled(parts.map((part) => this.tryPart(part)));
-            const alive = answers.filter((a) => a.status === 'fulfilled').map((a) => a.value);
-            open.push(...alive);
-            if (alive.length && ++count === FIRST.length) break;
+            const answers = await Promise.allSettled(parts.map((log) => this.tryPart(log)));
+            if (this.run !== run) return;
+            if (!answers.some((a) => a.status === 'fulfilled')) continue;
+            // It is read at once, before the next log is tried. A part of it that did not answer now is asked again later.
+            run.logs.push(...parts);
+            for (const log of parts) this.follow(log, run);
+            if (++count === READ) return;
         }
-        if (!open.length) throw new Error('No log answers');
-        return open;
     }
 
-    // A part is good when it tells its size and gives a file of names. Reading begins with its last full file.
-    async tryPart({ description, monitoring_url }) {
-        const log = { name: description, url: monitoring_url.replace(/\/*$/, '/'), read: Date.now() };
+    // A part is good when it tells its size and gives a file of names
+    async tryPart(log) {
         await this.measure(log);
-        log.next = Math.max(0, log.size - log.size % FILE - FILE);
-        if (log.size >= FILE) await ask(`${log.url}tile/names/${fileAt(log.next / FILE, FILE)}`);
-        return log;
+        if (log.size >= FILE) await ask(`${log.url}tile/names/${fileAt(Math.floor(log.size / FILE) - 1, FILE)}`);
     }
 
     // How many certificates the log holds now: the second line of its signed note
@@ -160,6 +155,7 @@ return class {
     async catchUp(log, run) {
         await this.measure(log);
         const full = log.size - log.size % FILE;
+        log.next ??= Math.max(0, full - FILE); // reading begins with the last full file
         // a page behind other tabs wakes once a minute and reads what it missed. After a long sleep it starts again from the end
         if (full - log.next > 1000 * FILE) {
             this.missed(log.read, Date.now());

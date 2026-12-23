@@ -103,6 +103,20 @@ test('a log that keeps its names to itself is passed over', async () => {
   r.logs.stop();
 });
 
+test('a part that did not answer at first is read when it does', async () => {
+  let busy = true;
+  const list = [part('Tuscolo2027h1', -30, 150, 'https://tuscolo.example/a/'), part('Tuscolo2027h2', 150, 330, 'https://tuscolo.example/b/')];
+  const it = log(1000, { list, down: (url) => busy && url.includes('/b/') }), r = reader(it);
+  await r.start();
+  assert.strictEqual(r.found.length, 256);
+  assert.ok(!it.asked.some((url) => url.startsWith('b/tile')));
+  busy = false;
+  await r.later();
+  assert.ok(it.asked.includes('b/tile/names/002'));
+  assert.strictEqual(r.states[r.states.length - 1], 'reading');
+  r.logs.stop();
+});
+
 test('a log that does not answer is said to be silent, and is asked again', async () => {
   let off = true;
   const it = log(512, { down: () => off }), r = reader(it);
