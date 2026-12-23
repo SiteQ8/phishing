@@ -34,7 +34,7 @@ Whoever issues a certificate writes it into public logs. Three of them, Tuscolo,
 
 | What is asked | What for | What it receives from you |
 |---|---|---|
-| Tuscolo, Gouda and Eszigno. When one of them is gone, the next log that lets a browser in takes its place | Every new certificate they hold. The page filters them itself | Nothing. They are read only while there is a word on your list |
+| Tuscolo, Gouda and Eszigno. When one of them does not answer, the next log that lets a browser in takes its place | Every new certificate they hold. The page filters them itself | Nothing. They are read only while there is a word on your list |
 | `www.gstatic.com` | The public list of logs, once at the start | Nothing |
 | The registry of the ending, from the list at `data.iana.org` | When the domain of a name was registered | The domain that was found. Settings can turn this off |
 
