@@ -4,7 +4,7 @@
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LEVEL = { high: 'High', medium: 'Medium', low: 'Low' };
 const SOURCE = { certstream: 'a certificate', opensquat: 'the newly registered names' };
-const HOW = { exact: 'Is the same as', substring: 'Contains', similar: 'Is close to', opensquat: 'Is close to' };
+const HOW = { exact: 'Is the same as', substring: 'Contains', similar: 'Is close to', opensquat: 'Is close to' }; // the last one is in results kept from before
 const EXAMPLE = `
     <div class="example">
         <div class="threat-item threat-high">
@@ -320,28 +320,19 @@ class PhishingMonitor {
         let bestMatch = { match: false, score: 0, type: 'none', keyword: '' };
 
         for (const monitoredDomain of this.monitoredDomains) {
-            // 1. Exact match
-            if (certificateDomain === monitoredDomain) {
-                return { match: true, score: 1.0, type: 'exact', keyword: monitoredDomain };
-            }
-            
-            // 2. Substring match
-            if (certificateDomain.includes(monitoredDomain) || monitoredDomain.includes(certificateDomain)) {
-                const score = 0.9;
-                if (score > bestMatch.score) {
-                    bestMatch = { match: true, score, type: 'substring', keyword: monitoredDomain };
-                }
-                continue;
-            }
-            
-            // 3. Similarity match (typosquatting detection)
-            const similarity = this.nameSimilarity(certificateDomain, monitoredDomain);
-            if (similarity >= this.appSettings.similarityThreshold && similarity > bestMatch.score) {
-                bestMatch = { match: true, score: similarity, type: 'similar', keyword: monitoredDomain };
-            }
+            const { score, type } = this.compare(certificateDomain, monitoredDomain);
+            if (type === 'similar' && score < this.appSettings.similarityThreshold) continue;
+            if (score > bestMatch.score) bestMatch = { match: true, score, type, keyword: monitoredDomain };
         }
 
         return bestMatch;
+    }
+
+    // How a name stands to one word. Both sources are judged this way
+    compare(name, word) {
+        if (name === word) return { score: 1, type: 'exact' };
+        if (name.includes(word) || word.includes(name)) return { score: 0.9, type: 'substring' };
+        return { score: this.nameSimilarity(name, word), type: 'similar' };
     }
 
     // What stands before the ending is compared part by part, between dots and between hyphens,
@@ -524,21 +515,16 @@ class PhishingMonitor {
             
             if (!existingThreat) {
                 this.stats.opensquatFound++;
-                const similarity = this.nameSimilarity(suspiciousDomain, originalDomain);
-                const threatLevel = this.calculateThreatLevel(similarity);
+                const { score, type } = this.compare(suspiciousDomain, originalDomain);
                 
-                this.addToOpensquatFeed(suspiciousDomain, originalDomain, similarity, threatLevel);
-                this.checkForThreat(suspiciousDomain, 'opensquat', {
-                    score: similarity,
-                    keyword: originalDomain,
-                    type: 'opensquat'
-                });
+                this.addToOpensquatFeed(suspiciousDomain, originalDomain, score, this.calculateThreatLevel(score), type);
+                this.checkForThreat(suspiciousDomain, 'opensquat', { score, type, keyword: originalDomain });
             }
         });
         this.updateStats();
     }
 
-    addToOpensquatFeed(domain, originalDomain, similarity, threatLevel) {
+    addToOpensquatFeed(domain, originalDomain, similarity, threatLevel, type) {
         const feed = document.getElementById('opensquat-feed');
         const entry = document.createElement('div');
         
@@ -548,7 +534,7 @@ class PhishingMonitor {
         
         entry.innerHTML = `
             <div class="threat-domain">${esc(domain)}</div>
-            <div class="threat-details">Resembles ${esc(originalDomain)}, ${Math.round(similarity * 100)}% alike, ${now}</div>
+            <div class="threat-details">${HOW[type]} ${esc(originalDomain)}, ${Math.round(similarity * 100)}% alike, ${now}</div>
             <div class="level">${LEVEL[threatLevel]}</div>
         `;
 

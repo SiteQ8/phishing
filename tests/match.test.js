@@ -16,20 +16,20 @@ const judge = (name, ...words) => {
 };
 
 test('a changed letter in a short word is seen, whatever the ending', () => {
-  for (const name of ['paypa1.com', 'paypa1.com.kw', 'www.paypa1.com', 'paypa1.account-update.example', 'paypa1-secure.com', 'secure-paypa1.net', 'paypl.com']) {
-    assert.strictEqual(judge(name, 'paypal'), 'similar paypal 83', name);
+  for (const name of ['ham0or.example', 'ham0or.com.zz', 'www.ham0or.example', 'ham0or.account-update.example', 'ham0or-secure.example', 'secure-ham0or.example', 'hamor.example']) {
+    assert.strictEqual(judge(name, 'hamoor'), 'similar hamoor 83', name);
   }
-  assert.strictEqual(judge('sodu.com', 'sadu'), 'similar sadu 75');
+  assert.strictEqual(judge('sodu.example', 'sadu'), 'similar sadu 75');
 });
 
 test('a name that holds the word is still counted as holding it', () => {
-  assert.strictEqual(judge('paypal.com', 'paypal'), 'substring paypal 90');
-  assert.strictEqual(judge('secure-paypal-login.com', 'paypal'), 'substring paypal 90');
+  assert.strictEqual(judge('hamoor.example', 'hamoor'), 'substring hamoor 90');
+  assert.strictEqual(judge('secure-hamoor-login.example', 'hamoor'), 'substring hamoor 90');
 });
 
 test('other names stay out', () => {
-  for (const name of ['example.com', 'mail.example.org', 'palace.com', 'payments.example.com', 'com.kw']) assert.strictEqual(judge(name, 'paypal'), 'no', name);
-  assert.strictEqual(monitor(['paypal'], 0.9).isDomainMatch('paypa1.com').match, false);
+  for (const name of ['shop.example', 'mail.shop.example', 'harbour.example', 'hammock.shop.example', 'com.zz']) assert.strictEqual(judge(name, 'hamoor'), 'no', name);
+  assert.strictEqual(monitor(['hamoor'], 0.9).isDomainMatch('ham0or.example').match, false);
 });
 
 test('each source says what it is doing', () => {
@@ -45,6 +45,20 @@ test('each source says what it is doing', () => {
 });
 
 test('the closest of several words is the one named', () => {
-  assert.strictEqual(judge('contoso1.com', 'contoso', 'paypal'), 'substring contoso 90');
-  assert.strictEqual(judge('cont0so.com', 'paypal', 'contoso'), 'similar contoso 86');
+  assert.strictEqual(judge('bluedhow1.example', 'bluedhow', 'hamoor'), 'substring bluedhow 90');
+  assert.strictEqual(judge('blu3dhow.example', 'hamoor', 'bluedhow'), 'similar bluedhow 88');
+});
+
+test('a newly registered name is judged like the name in a certificate', () => {
+  const kept = [], shown = [];
+  const m = Object.assign(monitor(['hamoor']), {
+    threatHistory: [], stats: { opensquatFound: 0 }, similarityThresholds: { high: 0.9, medium: 0.75, low: 0.6 },
+    addToOpensquatFeed: (name, word, score, level, type) => shown.push(`${name} ${type} ${Math.round(score * 100)} ${level}`),
+    addThreat: (threat) => kept.push(`${threat.domain} ${threat.matchType} ${threat.threatLevel}`), updateStats() {},
+  });
+  m.processOpensquatResults({ domains: ['hamoorlogin.example', 'hamoor-gifts.example', 'ham0or.example', 'hammock-shop.example'] }, 'hamoor');
+  // a word that runs into another was judged by its length before, 55%, and never reached the list
+  assert.deepStrictEqual(kept, ['hamoorlogin.example substring high', 'hamoor-gifts.example substring high', 'ham0or.example similar medium']);
+  assert.strictEqual(shown.length, 4);
+  assert.strictEqual(shown[3], 'hammock-shop.example similar 57 low');
 });

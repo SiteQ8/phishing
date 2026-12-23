@@ -44,11 +44,10 @@ Settings holds the rest: how alike a name must be, how often to look for new nam
 
 | The name | Alike | Risk |
 |---|---|---|
-| Is the word itself | 100% | High |
 | Contains the word | 90% | High |
 | Is close to the word, by edit distance | From the percentage in Settings, 75% at first | High from 90%, medium from 75% |
 
-The ending does not count, and each part between dots and hyphens is compared on its own, so `paypa1.com` and `paypa1-secure.com` are both found for the word `paypal`.
+Both sources are judged this way. The ending does not count, and each part between dots and hyphens is compared on its own, so `ham0or.example` and `ham0or-secure.example` are both found for the word `hamoor`, which is an invented company.
 
 Only high and medium names stay on the list. The page shows the latest 20, and the export holds them all.
 
@@ -56,8 +55,7 @@ Only high and medium names stay on the list. The page shows the latest 20, and t
 
 - It works while the page is open. For a watch that never sleeps, run [PhishWatch](https://github.com/SiteQ8/PhishWatch) on a server.
 - One changed letter leaves a word of four letters 75% alike, which is enough for the list. A word of three is then 67% alike: it shows only under Certificates, and only when the percentage in Settings is 65 or less.
-- Short words are one letter away from ordinary ones. Raise the percentage when too many names appear.
-- Newly registered names are judged by edit distance alone, so one that runs your word into another, such as `paypallogin.com`, stays in its own panel and does not reach the list.
+- Short words are one letter away from ordinary ones, and they sit inside others, as `dar` does in `calendar`. A longer word, or two words joined by a hyphen, brings fewer names that are not about you.
 - Your words, results and email settings are kept in the storage of the browser, and anyone who uses the same browser can read them.
 - A name on the list deserves a look. It does not prove that its owner is a fraudster.
 
