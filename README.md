@@ -20,7 +20,7 @@ python3 -m http.server 8000 --directory docs
 
 ## Use it
 
-1. Add a word in letters, digits and hyphens, with no ending: `mybrand`, not `mybrand.example`.
+1. Add a word in letters, digits and hyphens, with no ending: `mybrand`, not `mybrand.example`. An Arabic word works too, because the page turns the `xn--` form of a name back into its letters.
 2. Leave the page open. Names appear seconds after their certificates are logged. Open one to see who issued the certificate, until when, and when the domain was registered.
 3. Dismiss what you have checked, and export the rest as JSON for your team.
 
@@ -46,6 +46,7 @@ I measured two separate minutes on 23 December 2026: these logs held 90% of the 
 |---|---|---|
 | Contains the word | 90% | High |
 | Is close to the word, by edit distance | From the percentage in Settings, 75% at first | High from 90%, medium from 75% |
+| Is close to the word because a letter in it comes from another alphabet, such as a Cyrillic а | The same | High |
 
 The ending does not count, and each part between dots and hyphens is compared on its own, so `ham0or.example` and `ham0or-secure.example` are both found for the word `hamoor`, which is an invented company.
 

@@ -2,7 +2,7 @@
 // logs.js brings the certificates, and match.js says how a name stands to a word.
 
 const LEVEL = { high: 'High', medium: 'Medium', low: 'Low' };
-const HOW = { exact: 'Is the same as', substring: 'Contains', similar: 'Is close to' };
+const HOW = { exact: 'Is the same as', substring: 'Contains', similar: 'Is close to', disguised: 'Has a letter of another alphabet in' };
 const MINUTE = 60 * 1000, DAY = 24 * 60 * MINUTE;
 const NEW = 30 * DAY;          // a domain younger than this is called new
 const EMAILS_AN_HOUR = 10;
@@ -130,10 +130,13 @@ class PhishingMonitor {
             const name = written.replace(/^\*\./, '').toLowerCase();
             const domain = Match.domain(name);
             if (seen.has(domain)) continue;
-            const match = this.isDomainMatch(name);
+            const read = CertificateLogs.read(name); // xn--ngbrx.example reads عرب.example
+            const match = this.isDomainMatch(read);
             if (!match.match) continue;
+            // a letter from another alphabet inside a word in Latin letters is there to deceive the eye
+            if (match.type === 'similar' && /^[a-z0-9-]+$/.test(match.keyword) && /[^\p{Script=Latin}\p{N}.-]/u.test(read)) match.type = 'disguised';
             seen.add(domain);
-            this.keep(name, match, { log: log.name, names: names.length }, () => this.logs.details({ log, index }));
+            this.keep(name, match, { log: log.name, names: names.length }, () => this.logs.details({ log, index }), read);
         }
     }
 
@@ -149,14 +152,15 @@ class PhishingMonitor {
 
     // ---- The names found ----
 
-    keep(name, match, certificate, readCertificate) {
+    keep(name, match, certificate, readCertificate, read = name) {
         // a certificate is renewed every few weeks, and a name you have looked at does not come back with it
         if (this.threatHistory.some((t) => t.domain === name)) return;
         const threat = {
             id: Date.now() + Math.random(),
             domain: name,
+            ...(read !== name && { read }),
             detectedAt: new Date().toISOString(),
-            threatLevel: Match.level(match.score),
+            threatLevel: match.type === 'disguised' ? 'high' : Match.level(match.score),
             similarity: match.score,
             matchedKeyword: match.keyword,
             matchType: match.type,
@@ -168,7 +172,7 @@ class PhishingMonitor {
         this.stats.found++;
         this.save('threatHistory');
         this.updateThreatsDisplay();
-        this.logActivity(`Found ${name}, ${threat.threatLevel} risk`, 'error');
+        this.logActivity(`Found ${read}, ${threat.threatLevel} risk`, 'error');
         if (this.appSettings.soundAlerts) this.playNotificationSound();
         if (this.appSettings.autoAlerts && this.emailSettings.serviceId) this.sendAlert(threat);
 
@@ -234,6 +238,7 @@ class PhishingMonitor {
 
     about(threat) {
         const facts = [`${HOW[threat.matchType] || 'Matches'} ${threat.matchedKeyword}`];
+        if (threat.read) facts.push(`Written as ${threat.domain}`);
         if (threat.registration) facts.push(`Domain registered ${this.since(threat.registration.date)}`);
         if (threat.certificate?.issuer) facts.push(`Certificate from ${threat.certificate.issuer.split(', ')[0]}`);
         const today = new Date(threat.detectedAt).toDateString() === new Date().toDateString();
@@ -259,7 +264,7 @@ class PhishingMonitor {
         }
         list.innerHTML = shown.slice(0, 20).map((threat) => `
             <div class="threat-item threat-${esc(threat.threatLevel)}" data-id="${esc(threat.id)}">
-                <div class="threat-domain">${Match.marked(threat.domain, threat.matchedKeyword, threat.similarity)}</div>
+                <div class="threat-domain"><bdi>${Match.marked(threat.read || threat.domain, threat.matchedKeyword, threat.similarity)}</bdi></div>
                 <div class="threat-details">${esc(this.about(threat))}</div>
                 <div class="level">${LEVEL[threat.threatLevel]}</div>
                 <button type="button" class="dismiss" aria-label="Dismiss ${esc(threat.domain)}">Dismiss</button>
@@ -297,7 +302,8 @@ class PhishingMonitor {
     writeDetail(threat) {
         const { certificate = {}, registration } = threat;
         const facts = [
-            ['Name', threat.domain],
+            ['Name', threat.read || threat.domain],
+            ['Written as', threat.read && threat.domain],
             ['Risk', LEVEL[threat.threatLevel]],
             ['Your word', threat.matchedKeyword],
             ['Alike', Math.round(threat.similarity * 100) + '%'],
@@ -319,8 +325,8 @@ class PhishingMonitor {
         const input = byId('domain-input');
         const word = input.value.trim().toLowerCase();
         if (!word) return;
-        if (!/^[a-z0-9][a-z0-9-]*$/.test(word)) {
-            this.sayAtWord(word.includes('.') ? `Not added. Write ${word.split('.')[0] || 'the word'}, with no dot and no ending.` : 'Not added. Use English letters, digits and hyphens.');
+        if (!/^[\p{L}\p{N}][\p{L}\p{M}\p{N}-]*$/u.test(word)) {
+            this.sayAtWord(word.includes('.') ? `Not added. Write ${word.split('.')[0] || 'the word'}, with no dot and no ending.` : 'Not added. Use letters, digits and hyphens.');
             return;
         }
         if (this.monitoredDomains.includes(word)) {

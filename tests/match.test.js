@@ -75,6 +75,19 @@ test('a certificate gives one find for each domain in it, and the same name is n
   assert.strictEqual(m.stats.found, 2);
 });
 
+test('a name in Arabic letters is found by an Arabic word and kept in both forms', () => {
+  const { m } = quiet(['حمور']);
+  m.judgeCertificate(certificate('xn----5mcdfcmk3n1az.example', 'garden.example'));
+  assert.deepStrictEqual(m.threatHistory.map((t) => [t.read, t.domain, t.matchType]), [['حمور-تحديث.example', 'xn----5mcdfcmk3n1az.example', 'substring']]);
+});
+
+test('a letter of another alphabet in the word is a high risk, and an accent is not', () => {
+  const { m } = quiet(['hamoor']);
+  m.judgeCertificate(certificate('xn--hmoor-4ve.example')); // a Cyrillic a
+  m.judgeCertificate(certificate('xn--hmoor-gra.example')); // hämoor
+  assert.deepStrictEqual(m.threatHistory.map((t) => [t.read, t.threatLevel]), [['hämoor.example', 'medium'], ['hаmoor.example', 'high']]);
+});
+
 test('the issuer and the age of the domain are added after the name', async () => {
   const asked = [], young = new Date(Date.now() - 2 * day).toISOString();
   const list = { services: [[['test', 'example'], ['http://registry.example/', 'https://registry.example/rdap/']]] };

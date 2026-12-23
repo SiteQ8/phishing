@@ -76,7 +76,41 @@ function readCertificate(der) {
     return { issuer: [name['55040a'], name['550403']].filter(Boolean).join(', '), serial: hex(serial), from, until };
 }
 
+// A certificate writes a name that is not in Latin letters in an xn-- form (punycode, RFC 3492).
+// This gives the name as the eye reads it, and a name in Latin letters as it is.
+const readName = (name) => name.split('.').map((label) => (/^xn--./i.test(label) ? decode(label.slice(4).toLowerCase()) || label : label)).join('.');
+
+function decode(text) {
+    const dash = text.lastIndexOf('-');
+    const letters = dash > 0 ? [...text.slice(0, dash)] : []; // the Latin ones stand first, and then what to put between them
+    let code = 128, place = 0, bias = 72;
+    for (let at = dash + 1; at < text.length;) {
+        let step = 0;
+        for (let weight = 1, k = 36; ; k += 36) {
+            const c = text.charCodeAt(at++), digit = c < 58 ? c - 22 : c - 97;
+            if (!(digit >= 0 && digit < 36)) return null;
+            step += digit * weight;
+            const limit = Math.min(Math.max(k - bias, 1), 26);
+            if (digit < limit) break;
+            weight *= 36 - limit;
+        }
+        let rest = Math.floor(step / (place ? 2 : 700));
+        const count = letters.length + 1;
+        rest += Math.floor(rest / count);
+        for (bias = 0; rest > 455; bias += 36) rest = Math.floor(rest / 35);
+        bias += Math.floor(36 * rest / (rest + 38));
+        place += step;
+        code += Math.floor(place / count);
+        place %= count;
+        if (code > 0x10ffff) return null;
+        letters.splice(place++, 0, String.fromCodePoint(code));
+    }
+    return letters.join('');
+}
+
 return class {
+    static read = readName;
+
     // found({ names, time, log, index }) is called for each certificate, state() with 'reading' or 'silent',
     // and missed(from, to) when the computer slept so long that a part of the log had to be left out
     constructor({ found, state = () => {}, missed = () => {} }) {
