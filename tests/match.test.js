@@ -6,8 +6,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 
 // the class without the line that starts it on the page
-const code = readFileSync(join(__dirname, '..', 'docs', 'app.js'), 'utf8').split('// Initialize the application')[0];
-const Monitor = vm.runInNewContext(`${code}; PhishingMonitor`);
+const read = (file) => readFileSync(join(__dirname, '..', 'docs', file), 'utf8');
+const { Monitor, Match } = vm.runInNewContext(`${read('match.js')}; ${read('app.js').split('// Initialize the application')[0]}; ({ Monitor: PhishingMonitor, Match })`);
 const monitor = (words, similarityThreshold = 0.75) =>
   Object.assign(Object.create(Monitor.prototype), { monitoredDomains: words, appSettings: { similarityThreshold } });
 const judge = (name, ...words) => {
@@ -52,7 +52,7 @@ test('the closest of several words is the one named', () => {
 test('a newly registered name is judged like the name in a certificate', () => {
   const kept = [], shown = [];
   const m = Object.assign(monitor(['hamoor']), {
-    threatHistory: [], stats: { opensquatFound: 0 }, similarityThresholds: { high: 0.9, medium: 0.75, low: 0.6 },
+    threatHistory: [], stats: { opensquatFound: 0 },
     addToOpensquatFeed: (name, word, score, level, type) => shown.push(`${name} ${type} ${Math.round(score * 100)} ${level}`),
     addThreat: (threat) => kept.push(`${threat.domain} ${threat.matchType} ${threat.threatLevel}`), updateStats() {},
   });
@@ -61,4 +61,30 @@ test('a newly registered name is judged like the name in a certificate', () => {
   assert.deepStrictEqual(kept, ['hamoorlogin.example substring high', 'hamoor-gifts.example substring high', 'ham0or.example similar medium']);
   assert.strictEqual(shown.length, 4);
   assert.strictEqual(shown[3], 'hammock-shop.example similar 57 low');
+});
+
+test('the part that earned the name its place is marked', () => {
+  const show = (name) => Match.marked(name, 'hamoor', Match.compare(name, 'hamoor').score);
+  assert.strictEqual(show('my-hamoorlogin.example'), 'my-<mark>hamoor</mark>login.example');
+  assert.strictEqual(show('www.ham0or-secure.example'), 'www.<mark>ham0or</mark>-secure.example');
+  assert.strictEqual(show('hammock.example'), 'hammock.example');
+  assert.strictEqual(show('<b>hamoor</b>.example'), '&lt;b&gt;<mark>hamoor</mark>&lt;/b&gt;.example');
+});
+
+test('nothing of the mail service is loaded before there is an email to send', async () => {
+  assert.doesNotMatch(read('index.html'), /<script[^>]+src="https?:/);
+  const asked = [], sent = [];
+  const page = { head: { appendChild: (script) => { asked.push(script.src); setImmediate(script.onload); } }, createElement: () => ({}) };
+  const { Monitor } = vm.runInNewContext(`${read('match.js')}; ${read('app.js').split('// Initialize the application')[0]}; ({ Monitor: PhishingMonitor })`,
+    { document: page, window: { location: { href: '' } }, console, emailjs: { init: (key) => sent.push(key), send: async (service) => sent.push(service) } });
+  const m = Object.assign(Object.create(Monitor.prototype), { stats: { alertsSent: 0 }, logActivity() {}, emailSettings: {} });
+  const threat = { domain: 'hamoor-login.example', source: 'certstream', matchedKeyword: 'hamoor', threatLevel: 'high', similarity: 0.9, detectedAt: 0 };
+  await m.sendAlert(threat);
+  assert.deepStrictEqual(asked, []);
+  m.emailSettings = { serviceId: 'service', templateId: 'template', publicKey: 'key', alertEmail: 'me@hamoor.example' };
+  await m.sendAlert(threat);
+  await m.sendAlert(threat);
+  assert.deepStrictEqual(asked, ['https://cdn.emailjs.com/dist/email.min.js']);
+  assert.deepStrictEqual(sent, ['key', 'service', 'key', 'service']);
+  assert.strictEqual(m.stats.alertsSent, 2);
 });

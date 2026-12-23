@@ -1,14 +1,13 @@
-// Phishing Monitor: reads two feeds and keeps the names that carry a watched word
+// Phishing Monitor: reads two feeds and keeps the names that carry a watched word.
+// esc() and Match come from match.js, which says how a name stands to a word
 
-// names and issuers come from strangers, so nothing from a feed reaches the page unescaped
-const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LEVEL = { high: 'High', medium: 'Medium', low: 'Low' };
 const SOURCE = { certstream: 'a certificate', opensquat: 'the newly registered names' };
 const HOW = { exact: 'Is the same as', substring: 'Contains', similar: 'Is close to', opensquat: 'Is close to' }; // the last one is in results kept from before
 const EXAMPLE = `
     <div class="example">
         <div class="threat-item threat-high">
-            <div class="threat-domain">mybrand-login-verify.example</div>
+            <div class="threat-domain"><mark>mybrand</mark>-login-verify.example</div>
             <div class="threat-details">Contains mybrand, from a certificate</div>
             <div class="level">High</div>
         </div>
@@ -51,11 +50,6 @@ class PhishingMonitor {
         // Configuration
         this.certstreamUrl = 'wss://certstream.calidog.io/';
         this.opensquatApi = 'https://api.domainsec.io/v1/free/keyword/';
-        this.similarityThresholds = {
-            high: 0.9,
-            medium: 0.75,
-            low: 0.6
-        };
 
         // Active filter for threats display
         this.activeFilter = 'all';
@@ -66,7 +60,6 @@ class PhishingMonitor {
     init() {
         this.loadStoredData();
         this.setupEventListeners();
-        this.setupEmailJS();
         this.resetDailyUsage();
         this.updateUI();
         this.followCertstream();
@@ -244,11 +237,22 @@ class PhishingMonitor {
         });
     }
 
-    setupEmailJS() {
-        // the script of EmailJS comes from outside and may be blocked
-        if (this.emailSettings.publicKey && window.emailjs) {
-            emailjs.init(this.emailSettings.publicKey);
+    // The script of EmailJS comes from outside, so it is fetched when the first email has to go and not before
+    async emailScript() {
+        this.emailReady = this.emailReady || new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = 'https://cdn.emailjs.com/dist/email.min.js';
+            script.onload = resolve;
+            script.onerror = () => reject(new Error('The EmailJS script did not load'));
+            document.head.appendChild(script);
+        });
+        try {
+            await this.emailReady;
+        } catch (error) {
+            this.emailReady = null;     // blocked or offline: the next email asks again
+            throw error;
         }
+        emailjs.init(this.emailSettings.publicKey);
     }
 
     // The feed is open only while there is a word on the list and Settings allows it
@@ -320,7 +324,7 @@ class PhishingMonitor {
         let bestMatch = { match: false, score: 0, type: 'none', keyword: '' };
 
         for (const monitoredDomain of this.monitoredDomains) {
-            const { score, type } = this.compare(certificateDomain, monitoredDomain);
+            const { score, type } = Match.compare(certificateDomain, monitoredDomain);
             if (type === 'similar' && score < this.appSettings.similarityThreshold) continue;
             if (score > bestMatch.score) bestMatch = { match: true, score, type, keyword: monitoredDomain };
         }
@@ -328,66 +332,18 @@ class PhishingMonitor {
         return bestMatch;
     }
 
-    // How a name stands to one word. Both sources are judged this way
-    compare(name, word) {
-        if (name === word) return { score: 1, type: 'exact' };
-        if (name.includes(word) || word.includes(name)) return { score: 0.9, type: 'substring' };
-        return { score: this.nameSimilarity(name, word), type: 'similar' };
-    }
-
-    // What stands before the ending is compared part by part, between dots and between hyphens,
-    // so that .com and a long tail do not hide one changed letter. .com.kw is one ending.
-    nameSimilarity(name, word) {
-        const labels = name.split('.').filter(Boolean);
-        const two = labels.length > 2 && labels[labels.length - 1].length === 2
-            && /^(com|co|net|org|gov|edu|ac|mil|sch|ind)$/.test(labels[labels.length - 2]);
-        const parts = labels.slice(0, two ? -2 : -1).flatMap(label => [label, ...label.split('-')]);
-        return Math.max(0, ...parts.map(part => this.calculateLevenshteinSimilarity(part, word)));
-    }
-
-    calculateLevenshteinSimilarity(str1, str2) {
-        const matrix = [];
-        const len1 = str1.length;
-        const len2 = str2.length;
-
-        for (let i = 0; i <= len2; i++) {
-            matrix[i] = [i];
-        }
-
-        for (let j = 0; j <= len1; j++) {
-            matrix[0][j] = j;
-        }
-
-        for (let i = 1; i <= len2; i++) {
-            for (let j = 1; j <= len1; j++) {
-                if (str2.charAt(i - 1) === str1.charAt(j - 1)) {
-                    matrix[i][j] = matrix[i - 1][j - 1];
-                } else {
-                    matrix[i][j] = Math.min(
-                        matrix[i - 1][j - 1] + 1,
-                        matrix[i][j - 1] + 1,
-                        matrix[i - 1][j] + 1
-                    );
-                }
-            }
-        }
-
-        const maxLength = Math.max(len1, len2);
-        return maxLength === 0 ? 1 : (maxLength - matrix[len2][len1]) / maxLength;
-    }
-
     addToCertstreamFeed(domain, cert, matchResult) {
         const feed = document.getElementById('certstream-feed');
         const entry = document.createElement('div');
         
-        const threatLevel = this.calculateThreatLevel(matchResult.score);
+        const threatLevel = Match.level(matchResult.score);
         entry.className = `threat-item threat-${threatLevel} new-item`;
         
         const now = new Date().toLocaleTimeString('en-GB', { timeStyle: 'short' });
         const issuer = cert.leaf_cert.issuer ? cert.leaf_cert.issuer.CN || 'Unknown' : 'Unknown';
         
         entry.innerHTML = `
-            <div class="threat-domain">${esc(domain)}</div>
+            <div class="threat-domain">${Match.marked(domain, matchResult.keyword, matchResult.score)}</div>
             <div class="threat-details">${HOW[matchResult.type]} ${esc(matchResult.keyword)}, issued by ${esc(issuer)}, ${now}</div>
             <div class="level">${LEVEL[threatLevel]}</div>
         `;
@@ -515,9 +471,9 @@ class PhishingMonitor {
             
             if (!existingThreat) {
                 this.stats.opensquatFound++;
-                const { score, type } = this.compare(suspiciousDomain, originalDomain);
+                const { score, type } = Match.compare(suspiciousDomain, originalDomain);
                 
-                this.addToOpensquatFeed(suspiciousDomain, originalDomain, score, this.calculateThreatLevel(score), type);
+                this.addToOpensquatFeed(suspiciousDomain, originalDomain, score, Match.level(score), type);
                 this.checkForThreat(suspiciousDomain, 'opensquat', { score, type, keyword: originalDomain });
             }
         });
@@ -533,7 +489,7 @@ class PhishingMonitor {
         const now = new Date().toLocaleTimeString('en-GB', { timeStyle: 'short' });
         
         entry.innerHTML = `
-            <div class="threat-domain">${esc(domain)}</div>
+            <div class="threat-domain">${Match.marked(domain, originalDomain, similarity)}</div>
             <div class="threat-details">${HOW[type]} ${esc(originalDomain)}, ${Math.round(similarity * 100)}% alike, ${now}</div>
             <div class="level">${LEVEL[threatLevel]}</div>
         `;
@@ -575,7 +531,7 @@ class PhishingMonitor {
     }
 
     checkForThreat(domain, source, matchResult, certificateData = null) {
-        const threatLevel = this.calculateThreatLevel(matchResult.score);
+        const threatLevel = Match.level(matchResult.score);
         
         if (threatLevel === 'high' || threatLevel === 'medium') {
             const threat = {
@@ -597,12 +553,6 @@ class PhishingMonitor {
                 this.sendAlert(threat);
             }
         }
-    }
-
-    calculateThreatLevel(similarity) {
-        if (similarity >= this.similarityThresholds.high) return 'high';
-        if (similarity >= this.similarityThresholds.medium) return 'medium';
-        return 'low';
     }
 
     addThreat(threat) {
@@ -708,7 +658,7 @@ class PhishingMonitor {
 
         container.innerHTML = filteredThreats.slice(0, 20).map(threat => `
             <div class="threat-item threat-${esc(threat.threatLevel)}" data-id="${esc(threat.id)}">
-                <div class="threat-domain">${esc(threat.domain)}</div>
+                <div class="threat-domain">${Match.marked(threat.domain, threat.matchedKeyword, threat.similarity)}</div>
                 <div class="threat-details">${HOW[threat.matchType] || 'Matches'} ${esc(threat.matchedKeyword)}, from ${SOURCE[threat.source]}, ${new Date(threat.detectedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</div>
                 <div class="level">${LEVEL[threat.threatLevel]}</div>
                 <button type="button" class="dismiss">Dismiss</button>
@@ -742,7 +692,7 @@ class PhishingMonitor {
         const facts = [
             ['Name', threat.domain],
             ['Found in', SOURCE[threat.source]],
-            ['Risk', LEVEL[threat.threatLevel || this.calculateThreatLevel(match.score ?? threat.similarity ?? 0)]],
+            ['Risk', LEVEL[threat.threatLevel || Match.level(match.score ?? threat.similarity ?? 0)]],
             ['Your word', threat.matchedKeyword || match.keyword || threat.originalDomain],
             ['Alike', Math.round((threat.similarity ?? match.score ?? 0) * 100) + '%'],
             ['Found at', threat.detectedAt?.includes('T') ? new Date(threat.detectedAt).toLocaleString('en-GB') : threat.detectedAt],
@@ -925,7 +875,6 @@ class PhishingMonitor {
         };
 
         this.saveData(this.storageKeys.emailSettings, this.emailSettings);
-        this.setupEmailJS();
         this.updateSources();
         this.sayAtEmail('Saved the email settings', 'success');
     }
@@ -977,6 +926,7 @@ class PhishingMonitor {
                 dashboard_url: window.location.href
             };
 
+            await this.emailScript();
             await emailjs.send(
                 this.emailSettings.serviceId,
                 this.emailSettings.templateId,
@@ -1009,6 +959,7 @@ class PhishingMonitor {
                 dashboard_url: window.location.href
             };
 
+            await this.emailScript();
             await emailjs.send(
                 this.emailSettings.serviceId,
                 this.emailSettings.templateId,

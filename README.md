@@ -1,21 +1,14 @@
-<!-- logo -->
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/about/logo-dark.svg">
-    <img src="docs/about/logo.svg" height="84" alt="Phishing Monitor">
-  </picture>
-</p>
-<!-- /logo -->
+# <img src="docs/about/mark.svg" width="36" height="36" alt="" align="center"> Phishing Monitor
 
-# Phishing Monitor
+<!-- film -->
+![Ten seconds of Phishing Monitor: the word hamoor is added, five names that carry it arrive from certificates and from newly registered domains, and a blue line is under the part that matched](docs/about/flow.gif)
 
-Phishing Monitor is a page that runs in your browser and watches for names that imitate you. You give it words, such as the name of your company or product. It reads new certificates and newly registered names, and shows the ones that carry a word from your list.
+Type your company’s name and leave the page open. It lists the new certificates and the new domains that carry it, with no server and nothing to install.
 
-**[Open the monitor](https://siteq8.github.io/phishing/)**
+**[Open it](https://siteq8.github.io/phishing/)** | [How it works](https://siteq8.github.io/phishing/about/) | [بالعربية](#بالعربية)
+<!-- /film -->
 
-![The monitor before a first word is added](docs/about/shot-en.webp)
-
-There is nothing to install. To run your own copy:
+The monitor is one page that runs in your browser. To run your own copy:
 
 ```bash
 git clone https://github.com/SiteQ8/phishing.git
@@ -23,11 +16,11 @@ cd phishing
 python3 -m http.server 8000 --directory docs
 ```
 
-`node tests/match.test.js` asks the page's own code which names it keeps and what it says about its sources.
+`node tests/match.test.js` asks the page's own code which names it keeps, what it marks in them and what it says about its sources.
 
 ## Use it
 
-1. Add a word in letters, digits and hyphens, with no ending: `mybrand`, not `mybrand.com`.
+1. Add a word in letters, digits and hyphens, with no ending: `mybrand`, not `mybrand.example`.
 2. Leave the page open. Names appear as they are found, and a name can be opened to see who issued its certificate and until when.
 3. Dismiss what you have checked, and export the rest as JSON for your team.
 
@@ -49,6 +42,8 @@ Settings holds the rest: how alike a name must be, how often to look for new nam
 
 Both sources are judged this way. The ending does not count, and each part between dots and hyphens is compared on its own, so `ham0or.example` and `ham0or-secure.example` are both found for the word `hamoor`, which is an invented company.
 
+The part of the name that earned its place is underlined in blue. The rules are in `docs/match.js`, and [the page about the tool](https://siteq8.github.io/phishing/about/) lets you try them on a name of your own.
+
 Only high and medium names stay on the list. The page shows the latest 20, and the export holds them all.
 
 ## Limits
@@ -60,39 +55,31 @@ Only high and medium names stay on the list. The page shows the latest 20, and t
 - A name on the list deserves a look. It does not prove that its owner is a fraudster.
 
 <!-- about -->
-## The author and the book
+## In my textbook
 
-<a href="https://cyberingulf.3li.info/"><img src="docs/about/books-en.webp" width="360" align="right" alt="The two books standing side by side, the English textbook in front and the Arabic reference behind it"></a>
+<a href="https://cyberingulf.3li.info/"><img src="docs/about/books-en.webp" width="280" align="right" alt="The two books standing side by side, the English textbook in front and the Arabic reference behind it"></a>
 
-Phishing Monitor is by [Ali AlEnezi](https://3li.info), a senior security architect in Kuwait who leads security architecture at one of the largest financial institutions in the country and chairs cybersecurity risk committees in the financial sector in Kuwait and the Arabian Gulf.
+My textbook, [Cybersecurity in the Gulf](https://cyberingulf.3li.info/), takes two things from this page: what the certificate logs give away before a fake site is live in chapter 7, and a lab in chapter 19 in which a student watches the name of an invented organisation from the browser.
 
-Its information is used to update his textbook, [Cybersecurity in the Gulf](https://cyberingulf.3li.info/). Whoever does the lab sees names issued today and not in the year of printing, so the examples stay fresh between two editions. It adds:
-
-- What the certificate logs give away before a fake site is live (chapter 7, Cryptography and Trust Infrastructure)
-- A lab in which a student watches the name of a fictional organisation from the browser (chapter 19, Security Operations, Threat Intelligence and Incident Response)
-
-The [About page](https://siteq8.github.io/phishing/about/) shows where each of these lands in the book.
+Phishing Monitor is the work of [Ali AlEnezi](https://3li.info), a senior security architect in Kuwait. [My other tools](https://github.3li.info/)
 
 <br clear="both">
 
 <div dir="rtl">
 
-## عن الأداة والكتاب
+## بالعربية
 
-<a href="https://gulfcyber.3li.info/"><img src="docs/about/books-ar.webp" width="360" align="left" alt="الكتابان واقفان جنبا إلى جنب، المرجع العربي في الأمام والكتاب الإنجليزي خلفه"></a>
+<!-- film-ar -->
+اكتب اسم شركتك ولا تغلق الصفحة، فتكتب لك ما يحمله من شهادات جديدة ونطاقات جديدة، بلا خادم ولا تثبيت.
 
-صفحة تراقب الشهادات الجديدة وأسماء المواقع المسجلة حديثا، وتعرض ما يحمل منها كلمة تخصك مثل اسم شركتك.
+**[افتحها](https://siteq8.github.io/phishing/)** | [شرحها](https://siteq8.github.io/phishing/about/ar/)
+<!-- /film-ar -->
 
-الأداة من إعداد [علي العنزي](https://3li.info)، وهو مهندس وقيادي في أمن المعلومات يقود هندسة الأمن في إحدى كبرى المؤسسات المالية في الكويت، ويرأس لجانا لمخاطر الأمن السيبراني في القطاع المالي في الكويت والخليج العربي.
+<a href="https://gulfcyber.3li.info/"><img src="docs/about/books-ar.webp" width="280" align="left" alt="الكتابان واقفان جنبا إلى جنب، المرجع العربي في الأمام والكتاب الإنجليزي خلفه"></a>
 
-تستخدم معلومات الأداة في تحديث كتابه [«المرجع الخليجي الشامل في الأمن السيبراني»](https://gulfcyber.3li.info/).
+ينتقل من هذه الصفحة إلى كتابي [«المرجع الخليجي الشامل في الأمن السيبراني»](https://gulfcyber.3li.info/) شيئان، هما ما تكشفه سجلات الشهادات قبل أن يعمل الموقع المزيف في الفصل الخامس، وتمرين في الفصل الرابع عشر يراقب فيه الطالب اسم جهة مختلقة من متصفحه.
 
-من يطبق التمرين يرى أسماء صدرت اليوم لا أسماء من سنة الطبع، فتبقى الأمثلة جديدة بين طبعة وأخرى.
-
-- ما تكشفه سجلات الشهادات قبل أن يعمل الموقع المزيف (الفصل 5، التشفير)
-- تمرين عملي يراقب فيه الطالب اسم جهة وهمية من متصفحه (الفصل 14، مراقبة الأمن والعمليات الأمنية)
-
-في [صفحة عن الأداة](https://siteq8.github.io/phishing/about/ar/) موضع كل إضافة من فصول الكتاب.
+&rlm;Phishing Monitor من عمل [علي العنزي](https://3li.info)، وهو مهندس وقيادي في أمن المعلومات في الكويت، و[هذه بقية أدواتي](https://github.3li.info/ar/).
 
 <br clear="both">
 

@@ -13,8 +13,7 @@
 <meta property="og:url" content="https://siteq8.github.io/phishing/">
 <link rel="icon" type="image/svg+xml" href="about/mark.svg">
 <link rel="stylesheet" href="style.css">
-<script src="https://cdn.emailjs.com/dist/email.min.js"></script>
-<meta property="og:image" content="https://siteq8.github.io/phishing/about/share.jpg">
+<meta property="og:image" content="https://siteq8.github.io/phishing/about/share-en.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="about/guide.css">
 </head>
@@ -26,7 +25,7 @@
       <h1>Phishing Monitor</h1>
     </div>
     <nav class="links" aria-label="Main">
-      <a class="sq-l" href="about/"><span data-l="ar" lang="ar">عن الأداة</span><span data-l="en" lang="en">About</span></a>
+      <a class="sq-l" href="about/"><span data-l="ar" lang="ar">كيف يعمل</span><span data-l="en" lang="en">How it works</span></a>
       <a href="https://github.com/SiteQ8/phishing">GitHub</a>
       <button type="button" class="sq-l" data-tour><span data-l="ar" lang="ar">جولة</span><span data-l="en" lang="en">Tour</span></button>
       <button type="button" id="settings-btn">Settings</button>
@@ -36,7 +35,7 @@
 
 <main class="wrap">
   <section class="intro">
-    <p class="lead">Choose the words that belong to you, such as the name of your company. The page reads new certificates and newly registered names, and shows the ones that carry a word from your list.</p>
+    <p class="lead">New certificates and domains that carry your company’s name are listed here while this page is open.</p>
     <dl class="state" id="state">
       <div><dt>Certificates</dt><dd id="certstream-status">waiting for a word</dd></div>
       <div><dt>Newly registered names</dt><dd id="opensquat-status">waiting for a word</dd></div>
@@ -79,6 +78,10 @@
     </section>
   </div>
 
+</main>
+
+<div class="low">
+  <div class="wrap">
   <dl class="figures" id="figures">
     <div><dt>Certificates read</dt><dd id="certstream-processed">0</dd></div>
     <div><dt>Found in certificates</dt><dd id="certstream-stats">0</dd></div>
@@ -113,11 +116,12 @@
       <div id="activity-feed" class="list log"></div>
     </section>
   </div>
-</main>
 
-<footer class="wrap foot">
-  <p>Phishing Monitor is by Ali AlEnezi, under the MIT licence. Your words and results are kept in this browser. Only the words leave it, to look for newly registered names.</p>
-</footer>
+  <footer class="foot">
+    <p>Phishing Monitor is by <a href="https://3li.info">Ali AlEnezi</a>, under the MIT licence. Your words and results are kept in this browser. Only the words leave it, to look for newly registered names.</p>
+  </footer>
+  </div>
+</div>
 
 <div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="set-h">
   <div class="modal-backdrop"></div>
@@ -196,6 +200,7 @@
   </div>
 </div>
 
+<script src="match.js"></script>
 <script src="app.js"></script>
 <!-- guide -->
 <dialog class="sq sq-notice" id="sq-notice" aria-labelledby="sq-nh" aria-describedby="sq-np">
