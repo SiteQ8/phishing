@@ -30,15 +30,15 @@ Settings holds the rest: how alike a name must be, a sound, and email alerts thr
 
 ## Where the names come from
 
-Whoever issues a certificate writes it into public logs. Three of them, Tuscolo, Gouda and Eszigno, let a browser read them, and they [publish the names alone](https://github.com/FiloSottile/sunlight/blob/main/names-tiles.md), 256 certificates to a file of about 6 KB. The page reads those files itself, so there is no server in the middle. `docs/logs.js` is the reader.
+Whoever issues a certificate writes it into public logs. Two of them, Gouda and Eszigno, let a browser read as much as it needs, and they [publish the names alone](https://github.com/FiloSottile/sunlight/blob/main/names-tiles.md), 256 certificates to a file of about 6 KB. The page reads those files itself, so there is no server in the middle. `docs/logs.js` is the reader.
 
 | What is asked | What for | What it receives from you |
 |---|---|---|
-| Tuscolo, Gouda and Eszigno. When one of them does not answer, the next log that lets a browser in takes its place | Every new certificate they hold. The page filters them itself | Nothing. They are read only while there is a word on your list |
+| Gouda and Eszigno. When one of them does not answer, the next log that lets a browser in takes its place | Every new certificate they hold. The page filters them itself | Nothing. They are read only while there is a word on your list |
 | `www.gstatic.com` | The public list of logs, once at the start | Nothing |
 | The registry of the ending, from the list at `data.iana.org` | When the domain of a name was registered | The domain that was found. Settings can turn this off |
 
-I measured two separate minutes on 23 December 2026: these logs held 90% of the new certificates in the first and 87% in the second.
+On 24 December 2026 I took 1,427 new certificates from nine other logs, and 84% of them were in these two as well. Tuscolo and Trastevere let a browser in too, but they refuse most of what it asks, so the page keeps them in reserve.
 
 ## How a name is judged
 
@@ -57,8 +57,8 @@ Below 75% the risk is low, and such names appear only when you lower the percent
 ## Limits
 
 - It works while the page is open. For a watch that never sleeps, run [PhishWatch](https://github.com/SiteQ8/PhishWatch) on a server.
-- It reads about 60 MB an hour, so leave it on a computer and not on a phone.
-- A little more than one certificate in ten is written to other logs only, and those do not let a browser in.
+- It reads 35 to 50 MB an hour, so leave it on a computer and not on a phone.
+- About one certificate in six is in neither of the two logs, so the page does not see it.
 - The registries of many country endings give no public date, and `.kw` is one of them.
 - One changed letter leaves a word of four letters 75% alike, which is enough for the list. A word of three is then 67% alike, so it needs the percentage in Settings at 65 or less.
 - Short words are one letter away from ordinary ones, and they sit inside others, as `dar` does in `calendar`. A longer word, or two words joined by a hyphen, brings fewer names that are not about you.

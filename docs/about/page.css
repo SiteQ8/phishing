@@ -48,6 +48,8 @@ bdi,[dir=ltr]{unicode-bidi:isolate}
 .bar a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}
 .bar a:hover{text-decoration:underline}
 .bar .who{font-weight:600}
+/* a page may use the class by for something of its own: the name in the bar keeps to its line */
+.bar .who .by{margin:0;font:inherit;color:inherit}
 .bar nav{display:flex;align-items:center;gap:0 22px}
 .bar .go{background:var(--ink);color:var(--ground);padding:0 16px;font-weight:600}
 .bar .go:hover{text-decoration:none;background:var(--accent)}

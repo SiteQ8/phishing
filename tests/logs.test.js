@@ -87,11 +87,11 @@ test('a certificate that is logged twice is found once', async () => {
   r.logs.stop();
 });
 
-test('only the parts that receive new certificates are read, and of three logs', async () => {
+test('two logs are read, in the parts that receive new certificates, and another stands in for one that has closed', async () => {
   const it = log(512, { list: [part('Tuscolo2026h1', -300, -10), part('Other2027h1', -30, 150), part('Tuscolo2027h1', -30, 150), part('Tuscolo2027h2', 150, 330), part('Tuscolo2028h1', 330, 510), part('Gouda2027h1', -30, 150), part('Eszigno2027h1', -30, 150, HOST, { retired: {} }), part('Third2027h1', -30, 150)] });
   const r = reader(it);
   await r.start();
-  assert.deepStrictEqual(Array.from(r.logs.run.logs, (l) => l.name), ['Example Tuscolo2027h1', 'Example Tuscolo2027h2', 'Example Gouda2027h1', 'Example Other2027h1']);
+  assert.deepStrictEqual(Array.from(r.logs.run.logs, (l) => l.name), ['Example Gouda2027h1', 'Example Tuscolo2027h1', 'Example Tuscolo2027h2']);
   r.logs.stop();
 });
 

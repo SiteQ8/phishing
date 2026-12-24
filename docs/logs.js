@@ -6,8 +6,8 @@
 
 const CertificateLogs = (() => {
 const LOG_LIST = 'https://www.gstatic.com/ct/log_list/v3/log_list.json';
-const FIRST = ['Tuscolo', 'Gouda', 'Eszigno', 'Trastevere']; // any three of them hold close to nine of every ten new certificates
-const READ = 3;              // logs read at a time
+const FIRST = ['Gouda', 'Eszigno', 'Tuscolo', 'Trastevere']; // the last two refuse most of what a page asks, so they stand in reserve
+const READ = 2;              // logs read at a time. The first two hold 84 of every hundred new certificates
 const FILE = 256;            // certificates in one file
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
@@ -132,7 +132,7 @@ return class {
         this.run = null;
     }
 
-    // The parts of three logs that receive what is issued today. When a log does not answer, the next one
+    // The parts of two logs that receive what is issued today. When a log does not answer, the next one
     // takes its place: first the four above, then any other in the public list that lets a page read its names.
     async open(run) {
         const { operators } = await (await ask(LOG_LIST)).json();
